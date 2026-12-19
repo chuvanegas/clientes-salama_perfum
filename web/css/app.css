@@ -1,18 +1,20 @@
 :root {
-  --papel: #FBF8FC;
-  --tinta: #2A1630;
-  --ciruela: #7A2E6B;
-  --ciruela-claro: #F3E6F0;
-  --dorado: #B8904A;
-  --dorado-claro: #F6EEDD;
-  --suave: #75627A;
-  --linea: #E7DCEA;
-  --verde: #1E7F55;
-  --rojo: #A3243B;
+  /* Modo oscuro con los tonos de Apple (iOS) y el amarillo del logo */
+  --papel: #000000;          /* fondo */
+  --superficie: #1C1C1E;     /* tarjetas, listas, diálogos */
+  --superficie-2: #2C2C2E;   /* campos dentro de diálogos, avisos */
+  --tinta: #F5F5F7;          /* texto principal */
+  --suave: #98989F;          /* texto secundario */
+  --linea: #38383A;          /* separadores */
+  --acento: #FFDE59;         /* amarillo del logo */
+  --acento-suave: rgba(255, 222, 89, .16);
+  --verde: #30D158;          /* "Sí" */
+  --verde-boton: #248A3D;    /* botón de WhatsApp (texto blanco legible) */
+  --rojo: #FF453A;
   --display: 'Marcellus', 'Iowan Old Style', Georgia, serif;
   --texto: 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --radio: 14px;
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -25,8 +27,8 @@ body {
   min-height: 100dvh;
 }
 h1, h2 { font-family: var(--display); font-weight: 400; margin: 0; line-height: 1.15; }
-a { color: var(--ciruela); }
-:focus-visible { outline: 3px solid var(--dorado); outline-offset: 2px; }
+a { color: var(--acento); }
+:focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
 [hidden] { display: none !important; }
 .oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -35,16 +37,22 @@ a { color: var(--ciruela); }
   position: sticky; top: 0; z-index: 5;
   display: flex; align-items: center; justify-content: space-between;
   padding: calc(.75rem + env(safe-area-inset-top)) 1.25rem .75rem;
-  background: var(--tinta); color: #fff;
+  color: #fff; border-bottom: 1px solid var(--linea);
+}
+/* El desenfoque va en una capa aparte: puesto en .barra, atraparía al menú fijo del celular. */
+.barra::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: rgba(28, 28, 30, .82);
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
 }
 .marca { font-family: var(--display); font-size: 1.25rem; color: #fff; text-decoration: none; letter-spacing: .01em; }
 .pestanas { display: flex; gap: .25rem; }
 .pestanas a {
   display: flex; align-items: center; gap: .45rem;
   padding: .5rem .9rem; border-radius: 999px;
-  color: #E9DCEB; text-decoration: none; font-weight: 500;
+  color: var(--suave); text-decoration: none; font-weight: 500;
 }
-.pestanas a[aria-current="page"] { background: rgba(255,255,255,.14); color: #fff; }
+.pestanas a[aria-current="page"] { background: rgba(255,255,255,.12); color: #fff; }
 .pestanas svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
 @media (max-width: 767px) {
@@ -53,10 +61,11 @@ a { color: var(--ciruela); }
     position: fixed; left: 0; right: 0; bottom: 0;
     justify-content: space-around;
     padding: .35rem .5rem calc(.35rem + env(safe-area-inset-bottom));
-    background: #fff; border-top: 1px solid var(--linea);
+    background: rgba(28, 28, 30, .9); border-top: 1px solid var(--linea);
+    -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
   }
   .pestanas a { flex-direction: column; gap: .1rem; font-size: .75rem; color: var(--suave); padding: .35rem 1rem; border-radius: 10px; }
-  .pestanas a[aria-current="page"] { background: var(--ciruela-claro); color: var(--ciruela); }
+  .pestanas a[aria-current="page"] { background: var(--acento-suave); color: var(--acento); }
   .pestanas svg { width: 1.5rem; height: 1.5rem; }
 }
 
@@ -72,9 +81,9 @@ button, .wa {
   padding: .85rem 1.3rem; min-height: 2.75rem;
 }
 button:disabled { opacity: .6; cursor: progress; }
-.primario { background: var(--ciruela); color: #fff; }
-.primario:hover { background: #66235A; }
-.secundario { background: transparent; color: var(--ciruela); box-shadow: inset 0 0 0 1.5px var(--ciruela); }
+.primario { background: var(--acento); color: #000; }
+.primario:hover { background: #FFE57A; }
+.secundario { background: transparent; color: var(--acento); box-shadow: inset 0 0 0 1.5px var(--acento); }
 .peligro { background: transparent; color: var(--rojo); padding-inline: .5rem; }
 
 label { display: grid; gap: .35rem; font-weight: 500; font-size: .95rem; }
@@ -82,9 +91,10 @@ label small { font-weight: 400; color: var(--suave); }
 input, select, textarea {
   font: 400 1rem/1.4 var(--texto); color: var(--tinta);
   width: 100%; padding: .75rem .85rem;
-  background: #fff; border: 1.5px solid var(--linea); border-radius: 10px;
+  background: var(--superficie); border: 1.5px solid var(--linea); border-radius: 10px;
 }
-input:focus, select:focus, textarea:focus { border-color: var(--ciruela); outline: none; box-shadow: 0 0 0 3px var(--ciruela-claro); }
+dialog input, dialog select, dialog textarea { background: var(--superficie-2); border-color: transparent; }
+input:focus, select:focus, textarea:focus { border-color: var(--acento); outline: none; box-shadow: 0 0 0 3px var(--acento-suave); }
 textarea { resize: vertical; }
 .error { color: var(--rojo); font-weight: 500; margin: 0; }
 
@@ -94,20 +104,17 @@ textarea { resize: vertical; }
 .entrada .sub { color: var(--suave); margin: .3rem 0 2rem; }
 .entrada form { display: grid; gap: 1rem; text-align: left; }
 .frasco {
-  width: 3.2rem; height: 4.2rem; margin: 0 auto 1.25rem; position: relative;
-  border: 2px solid var(--ciruela); border-radius: 12px 12px 16px 16px;
-  background: linear-gradient(to top, var(--ciruela-claro) 55%, transparent 55%);
-}
-.frasco::before {
-  content: ''; position: absolute; left: 50%; top: -1.05rem; translate: -50% 0;
-  width: 1.4rem; height: .9rem; background: var(--dorado); border-radius: 3px;
+  /* el logo de la tienda, con esquinas de ícono de app */
+  width: 5.5rem; height: 5.5rem; margin: 0 auto 1.5rem;
+  background: url("../icon-192.png") center / cover; border-radius: 22.5%;
+  box-shadow: 0 0 0 1px var(--linea);
 }
 
 /* ---------- Inicio: la etiqueta de hoy ---------- */
 .hoy { margin-bottom: 2rem; }
 .etiqueta {
   position: relative;
-  background: var(--tinta); color: #fff;
+  background: var(--superficie); color: #fff;
   border-radius: 6px 22px 22px 6px;
   padding: 1.6rem 1.5rem 1.6rem 2.4rem;
   overflow: hidden;
@@ -119,19 +126,19 @@ textarea { resize: vertical; }
 }
 .etiqueta h1 {
   display: flex; align-items: center; gap: .6rem;
-  font-family: var(--texto); font-size: 1rem; font-weight: 500; color: var(--dorado);
+  font-family: var(--texto); font-size: 1rem; font-weight: 500; color: var(--acento);
   margin-bottom: 1rem;
 }
-.lazo { width: .75rem; height: .75rem; border-radius: 50%; border: 2px solid var(--dorado); flex: none; }
+.lazo { width: .75rem; height: .75rem; border-radius: 50%; border: 2px solid var(--acento); flex: none; }
 .festejados { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.5rem; }
 .nombre-grande { font-family: var(--display); font-size: clamp(2rem, 7vw, 3.2rem); line-height: 1.05; margin: 0; }
-.nombre-grande.vacio { color: #E9DCEB; font-size: clamp(1.7rem, 6vw, 2.6rem); }
-.etiqueta .detalle { color: #D9C9DC; margin: .5rem 0 0; }
+.nombre-grande.vacio { color: var(--tinta); font-size: clamp(1.7rem, 6vw, 2.6rem); }
+.etiqueta .detalle { color: var(--suave); margin: .5rem 0 0; }
 .etiqueta .detalle a { color: #fff; }
 .festejados .wa { margin-top: 1rem; }
 
-.wa { display: inline-flex; align-items: center; gap: .5rem; background: var(--verde); color: #fff; text-decoration: none; }
-.wa:hover { background: #17684A; }
+.wa { display: inline-flex; align-items: center; gap: .5rem; background: var(--verde-boton); color: #fff; text-decoration: none; }
+.wa:hover { background: #2B9E47; }
 .wa svg { width: 1.3rem; height: 1.3rem; fill: currentColor; }
 .wa-icono { padding: 0; width: 2.75rem; justify-content: center; flex: none; }
 
@@ -151,7 +158,7 @@ textarea { resize: vertical; }
 .proximos li:last-child { border-bottom: 0; }
 .dia {
   flex: none; width: 3.1rem; text-align: center;
-  font-family: var(--display); font-size: 1.6rem; line-height: 1; color: var(--ciruela);
+  font-family: var(--display); font-size: 1.6rem; line-height: 1; color: var(--acento);
 }
 .dia small { display: block; font-family: var(--texto); font-size: .75rem; color: var(--suave); margin-bottom: .2rem; }
 .quien { flex: 1; min-width: 0; display: grid; }
@@ -162,18 +169,18 @@ textarea { resize: vertical; }
 .cabecera { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .cabecera h1 { margin: 0; }
 .buscar { margin-bottom: 1rem; }
-.buscar input { padding-left: 2.6rem; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2375627A' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat .85rem 50% / 1.15rem; }
-.lista-clientes { list-style: none; margin: 0; padding: 0; background: #fff; border: 1px solid var(--linea); border-radius: var(--radio); }
+.buscar input { padding-left: 2.6rem; background: var(--superficie) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2398989F' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat .85rem 50% / 1.15rem; }
+.lista-clientes { list-style: none; margin: 0; padding: 0; background: var(--superficie); border-radius: var(--radio); overflow: hidden; }
 .lista-clientes li + li { border-top: 1px solid var(--linea); }
 .cliente {
   width: 100%; display: grid; grid-template-columns: 1fr auto; gap: .15rem 1rem;
   background: none; color: inherit; text-align: left; border-radius: 0;
   font-weight: 400; padding: .9rem 1rem; line-height: 1.35;
 }
-.cliente:hover { background: var(--ciruela-claro); }
+.cliente:hover { background: var(--superficie-2); }
 .cliente strong { font-weight: 600; }
 .cliente span { color: var(--suave); font-size: .9rem; }
-.cliente .cumple { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: var(--ciruela); font-weight: 500; }
+.cliente .cumple { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: var(--acento); font-weight: 500; }
 .lista-clientes .nada { padding: 1.25rem 1rem; }
 
 /* ---------- Ajustes ---------- */
@@ -192,9 +199,10 @@ textarea { resize: vertical; }
 dialog {
   width: min(32rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem);
   border: 0; border-radius: 20px; padding: 0; color: var(--tinta);
-  box-shadow: 0 20px 60px rgba(42, 22, 48, .35);
+  background: var(--superficie);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .6);
 }
-dialog::backdrop { background: rgba(42, 22, 48, .45); }
+dialog::backdrop { background: rgba(0, 0, 0, .6); }
 dialog form { display: grid; gap: 1rem; padding: 1.5rem; }
 dialog h2 { font-size: 1.7rem; }
 fieldset { border: 0; padding: 0; margin: 0; }
@@ -215,7 +223,7 @@ legend { font-weight: 500; font-size: .95rem; margin-bottom: .35rem; padding: 0;
 /* ---------- Aviso ---------- */
 #aviso {
   position: fixed; left: 50%; bottom: calc(5.5rem + env(safe-area-inset-bottom)); translate: -50% 1rem;
-  background: var(--tinta); color: #fff; padding: .75rem 1.2rem; border-radius: 999px;
+  background: var(--superficie-2); color: #fff; padding: .75rem 1.2rem; border-radius: 999px;
   opacity: 0; pointer-events: none; transition: opacity .2s, translate .2s; z-index: 20;
 }
 #aviso.visible { opacity: 1; translate: -50% 0; }
@@ -226,13 +234,13 @@ legend { font-weight: 500; font-size: .95rem; margin-bottom: .35rem; padding: 0;
 .cliente .registro { grid-column: 1 / -1; font-size: .8rem; color: var(--suave); }
 .registro-dialogo, .detalle-dialogo { margin: -.5rem 0 0; color: var(--suave); font-size: .9rem; }
 .sesion { margin: -1rem 0 1.5rem; color: var(--suave); }
-.lista-vendedores { list-style: none; margin: 0 0 1rem; padding: 0; background: #fff; border: 1px solid var(--linea); border-radius: var(--radio); }
+.lista-vendedores { list-style: none; margin: 0 0 1rem; padding: 0; background: var(--superficie); border-radius: var(--radio); }
 .vendedor { display: flex; align-items: center; gap: .75rem 1rem; flex-wrap: wrap; padding: .9rem 1rem; }
 .vendedor + .vendedor { border-top: 1px solid var(--linea); }
 .vendedor .quien { min-width: 10rem; }
 .vendedor.inactivo .quien { opacity: .55; }
 .estado { font-size: .8rem; font-weight: 600; padding: .2rem .6rem; border-radius: 999px; }
-.estado.activo { background: #E3F2EA; color: var(--verde); }
+.estado.activo { background: rgba(48, 209, 88, .16); color: var(--verde); }
 .estado.apagado { background: var(--linea); color: var(--suave); }
 .vendedor .botones { display: flex; gap: .5rem; margin-left: auto; flex-wrap: wrap; }
 button.chico { padding: .5rem .9rem; min-height: 2.25rem; font-size: .875rem; }
@@ -245,12 +253,12 @@ button.chico { padding: .5rem .9rem; min-height: 2.25rem; font-size: .875rem; }
 .autorizacion legend { font-weight: 500; line-height: 1.35; }
 .opciones { display: flex; gap: 1.5rem; }
 label.opcion { display: flex; align-items: center; gap: .5rem; font-size: 1rem; cursor: pointer; padding: .35rem 0; }
-.opcion input { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--ciruela); }
+.opcion input { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--acento); }
 .autoriza-dialogo { margin: .35rem 0 0; color: var(--suave); font-size: .9rem; }
 .cliente .registro { grid-column: 1; }
 .cliente .cumple { justify-self: end; }
 .cliente .estado { grid-column: 2; justify-self: end; align-self: center; font-size: .75rem; }
-.estado.no { background: #F8E4E8; color: var(--rojo); }
+.estado.no { background: rgba(255, 69, 58, .16); color: var(--rojo); }
 .nota-autoriza { color: var(--suave); font-size: .8rem; }
-.etiqueta .nota-autoriza { color: #D9C9DC; margin: .5rem 0 0; font-size: .9rem; }
+.etiqueta .nota-autoriza { color: var(--suave); margin: .5rem 0 0; font-size: .9rem; }
 .proximos .nota-autoriza { font-style: italic; }

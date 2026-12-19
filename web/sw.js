@@ -1,6 +1,6 @@
 // Primero la red; si no hay conexión, la última copia guardada de la app.
 // Los datos de clientes (/api) nunca se guardan en caché.
-const CACHE = 'salma-v2';
+const CACHE = 'salma-v3';
 const ARCHIVOS = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/api.js', 'js/config.js', 'js/cumples.js', 'icon-32.png', 'icon-192.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
