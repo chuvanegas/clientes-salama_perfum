@@ -40,7 +40,7 @@ bash install.sh
 
 El instalador:
 
-- pide la contraseña para entrar a la app;
+- pide la contraseña del administrador (usuario `admin`);
 - instala todo **solo** en `/opt/clientes-salama`, en su propio proyecto de
   Docker (`clientes-salama`);
 - **no detiene, reinicia ni borra tus otras apps o contenedores**;
@@ -74,11 +74,19 @@ correr el instalador.
 
 ## 3. Uso diario
 
+- **Entrar:** el dueño entra con el usuario **admin** y la contraseña que puso
+  en el instalador. Cada vendedor entra con su propio usuario.
 - **Inicio:** quién cumple hoy, esta semana y el resto del mes. El botón verde
   abre WhatsApp con el mensaje listo.
-- **Clientes:** buscar, agregar, editar o borrar.
+- **Clientes:** buscar, agregar y editar. Cada cliente muestra quién lo
+  registró. Solo el administrador puede borrar.
+- **Vendedores** (solo el administrador): crear vendedores con usuario y
+  contraseña, cambiarles la contraseña o desactivarlos. Un vendedor
+  desactivado no puede entrar, pero sus clientes se quedan.
 - **Ajustes:** el código de país (57), el texto del mensaje de cumpleaños, la
-  descarga en Excel y cerrar sesión.
+  descarga en Excel (solo el administrador) y cerrar sesión.
+
+![Vendedores en el celular](docs/capturas/celular-4-vendedores.png)
 - En el celular: menú del navegador → **Agregar a la pantalla de inicio** para
   tenerla como app.
 

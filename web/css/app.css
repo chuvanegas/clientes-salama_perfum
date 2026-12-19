@@ -221,3 +221,22 @@ legend { font-weight: 500; font-size: .95rem; margin-bottom: .35rem; padding: 0;
 #aviso.visible { opacity: 1; translate: -50% 0; }
 @media (min-width: 768px) { #aviso { bottom: 2rem; } }
 @media (prefers-reduced-motion: reduce) { #aviso { transition: none; } }
+
+/* ---------- Vendedores y "registrado por" ---------- */
+.cliente .registro { grid-column: 1 / -1; font-size: .8rem; color: var(--suave); }
+.registro-dialogo, .detalle-dialogo { margin: -.5rem 0 0; color: var(--suave); font-size: .9rem; }
+.sesion { margin: -1rem 0 1.5rem; color: var(--suave); }
+.lista-vendedores { list-style: none; margin: 0 0 1rem; padding: 0; background: #fff; border: 1px solid var(--linea); border-radius: var(--radio); }
+.vendedor { display: flex; align-items: center; gap: .75rem 1rem; flex-wrap: wrap; padding: .9rem 1rem; }
+.vendedor + .vendedor { border-top: 1px solid var(--linea); }
+.vendedor .quien { min-width: 10rem; }
+.vendedor.inactivo .quien { opacity: .55; }
+.estado { font-size: .8rem; font-weight: 600; padding: .2rem .6rem; border-radius: 999px; }
+.estado.activo { background: #E3F2EA; color: var(--verde); }
+.estado.apagado { background: var(--linea); color: var(--suave); }
+.vendedor .botones { display: flex; gap: .5rem; margin-left: auto; flex-wrap: wrap; }
+button.chico { padding: .5rem .9rem; min-height: 2.25rem; font-size: .875rem; }
+@media (max-width: 767px) {
+  .pestanas a { padding: .35rem .55rem; }
+  .vendedor .botones { margin-left: 0; width: 100%; }
+}

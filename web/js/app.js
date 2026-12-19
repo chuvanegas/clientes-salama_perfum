@@ -83,6 +83,7 @@ async function cargarClientes(forzar = false) {
 
 function vistaEntrada() {
   const error = h('p', { class: 'error', role: 'alert', hidden: true });
+  const usuario = h('input', { name: 'usuario', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', required: true });
   const input = h('input', { type: 'password', name: 'password', autocomplete: 'current-password', required: true });
   const boton = h('button', { class: 'primario', type: 'submit' }, 'Entrar');
   const formEntrada = h('form', {
@@ -91,7 +92,7 @@ function vistaEntrada() {
       boton.disabled = true;
       error.hidden = true;
       try {
-        await api.entrar(input.value);
+        await api.entrar(usuario.value, input.value);
         location.hash = '#inicio';
         mostrar();
       } catch (err) {
@@ -102,7 +103,7 @@ function vistaEntrada() {
         boton.disabled = false;
       }
     },
-  }, h('label', {}, 'Contraseña', input), error, boton);
+  }, h('label', {}, 'Usuario', usuario), h('label', {}, 'Contraseña', input), error, boton);
   return h('section', { class: 'entrada' },
     h('div', { class: 'frasco', 'aria-hidden': 'true' }),
     h('h1', {}, 'Perfumería Salma'),
@@ -167,7 +168,8 @@ async function vistaClientes() {
       h('button', { class: 'cliente', type: 'button', onclick: () => abrirDialogo(c) },
         h('strong', {}, c.nombre),
         h('span', {}, telefonoBonito(c.telefono)),
-        h('span', { class: 'cumple' }, fechaCorta(c))))));
+        h('span', { class: 'cumple' }, fechaCorta(c)),
+        c.registrado_por ? h('span', { class: 'registro' }, `Registrado por ${c.registrado_por}`) : null))));
     if (!lista.length) contenedor.replaceChildren(h('li', { class: 'nada' }, 'Aún no tienes clientes. Agrega el primero con el botón «Agregar cliente».'));
     else if (!visibles.length) contenedor.replaceChildren(h('li', { class: 'nada' }, `Ningún cliente coincide con «${buscar.value}».`));
   }
@@ -207,8 +209,10 @@ function vistaAjustes() {
     }
   };
 
+  const yo = api.sesion();
   return h('div', { class: 'ajustes' },
     h('h1', {}, 'Ajustes'),
+    yo ? h('p', { class: 'sesion' }, `Sesión: ${yo.nombre} (${yo.rol === 'admin' ? 'administrador' : 'vendedor'})`) : null,
     h('form', { onsubmit: guardar },
       h('label', {}, 'Código de país para WhatsApp', codigo,
         h('small', {}, 'Colombia es 57. Se agrega a los teléfonos de 10 dígitos.')),
@@ -218,12 +222,86 @@ function vistaAjustes() {
         h('label', {}, 'Dirección del servidor', servidor,
           h('small', {}, 'Déjalo vacío para usar la dirección de siempre.'))),
       h('button', { class: 'primario', type: 'submit' }, 'Guardar ajustes')),
-    h('section', { class: 'bloque' },
+    !api.esAdmin() ? null : h('section', { class: 'bloque' },
       h('h2', {}, 'Respaldo'),
       h('p', {}, 'Descarga todos tus clientes en un archivo que se abre con Excel.'),
       h('button', { class: 'secundario', type: 'button', onclick: descargar }, 'Descargar clientes (Excel)')),
     h('section', { class: 'bloque' },
       h('button', { class: 'secundario', type: 'button', onclick: () => { api.cerrarSesion(); clientes = null; location.hash = '#login'; mostrar(); } }, 'Cerrar sesión')));
+}
+
+/* ---------- Vendedores (solo administrador) ---------- */
+
+async function vistaVendedores() {
+  const lista = await api.listarUsuarios();
+  const yo = api.sesion();
+
+  function dialogoVendedor(u) {
+    // u = null: crear vendedor; u = usuario: cambiar su contraseña.
+    const error = h('p', { class: 'error', role: 'alert', hidden: true });
+    const campos = u
+      ? [h('p', { class: 'detalle-dialogo' }, `${u.nombre} (${u.usuario})`),
+        h('label', {}, 'Nueva contraseña', h('input', { name: 'password', type: 'password', autocomplete: 'new-password', required: true }))]
+      : [h('label', {}, 'Nombre', h('input', { name: 'nombre', autocomplete: 'off', required: true, maxlength: '100' })),
+        h('label', {}, 'Usuario', h('input', { name: 'usuario', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', required: true }),
+          h('small', {}, 'Lo usará para entrar. Solo letras, números, punto o guion.')),
+        h('label', {}, 'Contraseña inicial', h('input', { name: 'password', type: 'text', autocomplete: 'off', required: true }),
+          h('small', {}, 'Mínimo 8 caracteres. Entrégasela al vendedor.'))];
+    const d = h('dialog', { id: 'dialogo-vendedor', 'aria-labelledby': 'titulo-vendedor' });
+    const f = h('form', {
+      novalidate: true,
+      onsubmit: async (e) => {
+        e.preventDefault();
+        const datos = Object.fromEntries(new FormData(f));
+        try {
+          if (u) await api.actualizarUsuario(u.id, { password: datos.password });
+          else await api.crearUsuario(datos);
+          d.close();
+          avisar(u ? 'Contraseña cambiada' : 'Vendedor creado');
+          mostrar();
+        } catch (err) {
+          error.textContent = err.message;
+          error.hidden = false;
+        }
+      },
+    },
+    h('h2', { id: 'titulo-vendedor' }, u ? 'Cambiar contraseña' : 'Agregar vendedor'),
+    ...campos, error,
+    h('div', { class: 'acciones' }, h('span', { class: 'espacio' }),
+      h('button', { type: 'button', class: 'secundario', onclick: () => d.close() }, 'Cancelar'),
+      h('button', { type: 'submit', class: 'primario' }, u ? 'Guardar contraseña' : 'Guardar vendedor')));
+    d.append(f);
+    d.addEventListener('close', () => d.remove());
+    document.body.append(d);
+    d.showModal();
+    f.querySelector('input').focus();
+  }
+
+  async function cambiarEstado(u) {
+    const activar = !u.activo;
+    if (!activar && !confirm(`¿Desactivar a ${u.nombre}? Ya no podrá entrar. Sus clientes se conservan.`)) return;
+    try {
+      await api.actualizarUsuario(u.id, { activo: activar });
+      avisar(activar ? 'Vendedor reactivado' : 'Vendedor desactivado');
+      mostrar();
+    } catch (err) {
+      avisar(err.message);
+    }
+  }
+
+  return h('div', { class: 'vendedores' },
+    h('div', { class: 'cabecera' },
+      h('h1', {}, 'Vendedores', h('span', { class: 'cuenta' }, String(lista.filter((u) => u.rol === 'vendedor').length))),
+      h('button', { class: 'primario', type: 'button', onclick: () => dialogoVendedor(null) }, '+ Agregar vendedor')),
+    h('ul', { class: 'lista-vendedores' }, lista.map((u) => h('li', { class: `vendedor${u.activo ? '' : ' inactivo'}` },
+      h('div', { class: 'quien' },
+        h('strong', {}, u.nombre, u.id === yo?.id ? ' (tú)' : ''),
+        h('small', {}, `${u.usuario} · ${u.rol === 'admin' ? 'Administrador' : 'Vendedor'}`)),
+      h('span', { class: `estado ${u.activo ? 'activo' : 'apagado'}` }, u.activo ? 'Activo' : 'Inactivo'),
+      h('div', { class: 'botones' },
+        h('button', { type: 'button', class: 'secundario chico', onclick: () => dialogoVendedor(u) }, 'Cambiar contraseña'),
+        u.rol === 'admin' ? null : h('button', { type: 'button', class: 'secundario chico', onclick: () => cambiarEstado(u) }, u.activo ? 'Desactivar' : 'Reactivar'))))),
+    lista.length === 1 ? h('p', { class: 'nada' }, 'Aún no tienes vendedores. Crea el primero con «Agregar vendedor».') : null);
 }
 
 /* ---------- Formulario de cliente ---------- */
@@ -239,7 +317,10 @@ function abrirDialogo(c) {
   form.reset();
   errorForm.hidden = true;
   document.getElementById('titulo-dialogo').textContent = c ? 'Editar cliente' : 'Agregar cliente';
-  botonBorrar.hidden = !c;
+  botonBorrar.hidden = !c || !api.esAdmin();
+  const registro = form.querySelector('.registro-dialogo');
+  registro.hidden = !c?.registrado_por;
+  registro.textContent = c?.registrado_por ? `Registrado por ${c.registrado_por}` : '';
   if (c) {
     form.nombre.value = c.nombre;
     form.telefono.value = telefonoBonito(c.telefono);
@@ -289,14 +370,27 @@ botonBorrar.addEventListener('click', async () => {
 
 /* ---------- Navegación ---------- */
 
-const VISTAS = { inicio: vistaInicio, clientes: vistaClientes, ajustes: vistaAjustes };
+const VISTAS = { inicio: vistaInicio, clientes: vistaClientes, vendedores: vistaVendedores, ajustes: vistaAjustes };
+const SOLO_ADMIN = ['vendedores'];
 
 async function mostrar() {
-  const conSesion = Boolean(api.token());
+  let conSesion = Boolean(api.token());
+  if (conSesion && !api.sesion()) {
+    // Sesión de antes de existir los usuarios, o datos borrados: se piden de nuevo.
+    try {
+      await api.cargarSesion();
+    } catch {
+      api.cerrarSesion();
+      conSesion = false;
+    }
+  }
   let vista = location.hash.slice(1);
   if (!conSesion) vista = 'login';
-  else if (!VISTAS[vista]) vista = 'inicio';
+  else if (!VISTAS[vista] || (SOLO_ADMIN.includes(vista) && !api.esAdmin())) vista = 'inicio';
   barra.hidden = !conSesion;
+  for (const a of document.querySelectorAll('[data-solo-admin]')) a.hidden = !api.esAdmin();
+  // La entrada ya visible no se vuelve a dibujar: borraría lo que la persona está escribiendo.
+  if (vista === 'login' && document.body.dataset.vista === 'login' && app.querySelector('.entrada')) return;
   document.body.dataset.vista = vista;
   for (const a of document.querySelectorAll('.pestanas a')) {
     if (a.dataset.vista === vista) a.setAttribute('aria-current', 'page');
