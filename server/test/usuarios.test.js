@@ -97,3 +97,18 @@ test('restablecer crea el administrador si no existe', () => {
   restablecerAdmin(db, 'clave-nueva');
   assert.equal(repoUsuarios(db).autenticar('admin', 'clave-nueva').rol, 'admin');
 });
+
+test('migra columnas de autorizacion', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mig-'));
+  const ruta = path.join(dir, 'c.db');
+  const vieja = new DatabaseSync(ruta);
+  vieja.exec(`CREATE TABLE clientes (id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL, telefono TEXT NOT NULL UNIQUE,
+    dia INTEGER NOT NULL, mes INTEGER NOT NULL, anio INTEGER, notas TEXT NOT NULL DEFAULT '', creado TEXT NOT NULL, actualizado TEXT NOT NULL,
+    creado_por INTEGER);
+    INSERT INTO clientes (nombre, telefono, dia, mes, notas, creado, actualizado) VALUES ('Ana', '3001234567', 1, 2, '', 'x', 'x');`);
+  vieja.close();
+  const [ana] = repo(abrirDb(ruta, { passwordAdmin: 'admin-clave' })).listar();
+  assert.equal(ana.autoriza, null);
+  assert.equal(ana.autoriza_fecha, null);
+  assert.equal(ana.autoriza_por_nombre, null);
+});

@@ -33,7 +33,14 @@ export function validarCliente(input = {}) {
   const notas = String(input.notas ?? '').trim();
   if (notas.length > 500) return error('Las notas son demasiado largas');
 
-  return { ok: true, valor: { nombre, telefono, dia, mes, anio, notas } };
+  return { ok: true, valor: { nombre, telefono, dia, mes, anio, notas, autoriza: leerAutoriza(input.autoriza) } };
+}
+
+/** Sí → true, No → false; cualquier otra cosa (sin responder) → null. */
+function leerAutoriza(v) {
+  if (v === true || v === 1 || v === 'si' || v === 'sí') return true;
+  if (v === false || v === 0 || v === 'no') return false;
+  return null;
 }
 
 function errorDuplicado(e) {
@@ -46,14 +53,18 @@ function errorDuplicado(e) {
 }
 
 const fila = (r) => (r ? { ...r } : null);
-const SELECCION = 'SELECT c.*, u.nombre AS registrado_por FROM clientes c LEFT JOIN usuarios u ON u.id = c.creado_por';
+const SELECCION = `SELECT c.*, u.nombre AS registrado_por, ua.nombre AS autoriza_por_nombre FROM clientes c
+  LEFT JOIN usuarios u ON u.id = c.creado_por LEFT JOIN usuarios ua ON ua.id = c.autoriza_por`;
+const aEntero = (b) => (b === null || b === undefined ? null : b ? 1 : 0);
 
 export function repo(db) {
   const q = {
     listar: db.prepare(SELECCION),
     obtener: db.prepare(`${SELECCION} WHERE c.id = ?`),
-    crear: db.prepare(`INSERT INTO clientes (nombre, telefono, dia, mes, anio, notas, creado, actualizado, creado_por)
-      VALUES (:nombre, :telefono, :dia, :mes, :anio, :notas, :ahora, :ahora, :creadoPor)`),
+    crear: db.prepare(`INSERT INTO clientes (nombre, telefono, dia, mes, anio, notas, creado, actualizado, creado_por,
+      autoriza, autoriza_fecha, autoriza_por)
+      VALUES (:nombre, :telefono, :dia, :mes, :anio, :notas, :ahora, :ahora, :creadoPor, :autoriza, :autorizaFecha, :autorizaPor)`),
+    autorizacion: db.prepare('UPDATE clientes SET autoriza = ?, autoriza_fecha = ?, autoriza_por = ? WHERE id = ?'),
     actualizar: db.prepare(`UPDATE clientes SET nombre = :nombre, telefono = :telefono, dia = :dia, mes = :mes,
       anio = :anio, notas = :notas, actualizado = :ahora WHERE id = :id`),
     borrar: db.prepare('DELETE FROM clientes WHERE id = ?'),
@@ -64,16 +75,32 @@ export function repo(db) {
     obtener: (id) => fila(q.obtener.get(Number(id))),
     crear(valor, creadoPor = null) {
       try {
-        const res = q.crear.run({ ...valor, ahora: ahora(), creadoPor });
+        const autoriza = aEntero(valor.autoriza);
+        const momento = ahora();
+        const res = q.crear.run({
+          nombre: valor.nombre, telefono: valor.telefono, dia: valor.dia, mes: valor.mes, anio: valor.anio, notas: valor.notas,
+          ahora: momento, creadoPor, autoriza,
+          autorizaFecha: autoriza === null ? null : momento,
+          autorizaPor: autoriza === null ? null : creadoPor,
+        });
         return r.obtener(Number(res.lastInsertRowid));
       } catch (e) {
         throw errorDuplicado(e);
       }
     },
-    actualizar(id, valor) {
+    actualizar(id, valor, usuarioId = null) {
       try {
-        const res = q.actualizar.run({ ...valor, id: Number(id), ahora: ahora() });
-        return res.changes ? r.obtener(id) : null;
+        const actual = r.obtener(id);
+        if (!actual) return null;
+        const momento = ahora();
+        q.actualizar.run({
+          nombre: valor.nombre, telefono: valor.telefono, dia: valor.dia, mes: valor.mes, anio: valor.anio, notas: valor.notas,
+          id: Number(id), ahora: momento,
+        });
+        // Fecha y usuario de la autorización solo cambian si cambia la respuesta.
+        const autoriza = aEntero(valor.autoriza);
+        if (autoriza !== null && autoriza !== actual.autoriza) q.autorizacion.run(autoriza, momento, usuarioId, Number(id));
+        return r.obtener(id);
       } catch (e) {
         throw errorDuplicado(e);
       }

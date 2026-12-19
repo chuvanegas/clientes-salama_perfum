@@ -7,8 +7,14 @@ function celda(v) {
   return s;
 }
 
+const AUTORIZA = { 1: 'Sí', 0: 'No' };
+const fechaCorta = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '');
+
 export function clientesACsv(clientes) {
-  const filas = [['Nombre', 'Teléfono', 'Cumpleaños', 'Año', 'Notas', 'Registrado por']];
-  for (const c of clientes) filas.push([c.nombre, c.telefono, `${dos(c.dia)}/${dos(c.mes)}`, c.anio ?? '', c.notas, c.registrado_por ?? '']);
+  const filas = [['Nombre', 'Teléfono', 'Cumpleaños', 'Año', 'Notas', 'Registrado por', 'Autoriza mensajes', 'Fecha autorización']];
+  for (const c of clientes) {
+    filas.push([c.nombre, c.telefono, `${dos(c.dia)}/${dos(c.mes)}`, c.anio ?? '', c.notas, c.registrado_por ?? '',
+      AUTORIZA[c.autoriza] ?? 'Sin preguntar', fechaCorta(c.autoriza_fecha)]);
+  }
   return '\uFEFF' + filas.map((f) => f.map(celda).join(';')).join('\r\n') + '\r\n';
 }
