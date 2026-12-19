@@ -16,7 +16,10 @@ export function abrirDb(ruta, { passwordAdmin } = {}) {
       notas TEXT NOT NULL DEFAULT '',
       creado TEXT NOT NULL,
       actualizado TEXT NOT NULL,
-      creado_por INTEGER
+      creado_por INTEGER,
+      autoriza INTEGER,
+      autoriza_fecha TEXT,
+      autoriza_por INTEGER
     );
     CREATE TABLE IF NOT EXISTS usuarios (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -31,7 +34,9 @@ export function abrirDb(ruta, { passwordAdmin } = {}) {
 
   // Migración: bases creadas antes de existir los vendedores.
   const columnas = db.prepare('PRAGMA table_info(clientes)').all().map((c) => c.name);
-  if (!columnas.includes('creado_por')) db.exec('ALTER TABLE clientes ADD COLUMN creado_por INTEGER');
+  for (const [col, tipo] of [['creado_por', 'INTEGER'], ['autoriza', 'INTEGER'], ['autoriza_fecha', 'TEXT'], ['autoriza_por', 'INTEGER']]) {
+    if (!columnas.includes(col)) db.exec(`ALTER TABLE clientes ADD COLUMN ${col} ${tipo}`);
+  }
 
   // Primer arranque: crea el administrador con la contraseña de siempre.
   const { n } = db.prepare('SELECT COUNT(*) AS n FROM usuarios').get();

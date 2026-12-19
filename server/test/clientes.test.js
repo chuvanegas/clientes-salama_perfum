@@ -2,13 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { abrirDb } from '../src/db.js';
 import { validarCliente, repo } from '../src/clientes.js';
+import { repoUsuarios } from '../src/usuarios.js';
 
 const base = { nombre: 'Ana Pérez', telefono: '3001234567', dia: 15, mes: 3 };
 
 test('cliente valido pasa y normaliza campos', () => {
   const r = validarCliente({ ...base, nombre: '  Ana Pérez  ', telefono: '+57 300 123-4567', anio: '1990', notas: 'Le gusta Chanel' });
   assert.equal(r.ok, true);
-  assert.deepEqual(r.valor, { nombre: 'Ana Pérez', telefono: '3001234567', dia: 15, mes: 3, anio: 1990, notas: 'Le gusta Chanel' });
+  assert.deepEqual(r.valor, { nombre: 'Ana Pérez', telefono: '3001234567', dia: 15, mes: 3, anio: 1990, notas: 'Le gusta Chanel', autoriza: null });
 });
 
 test('anio y notas son opcionales', () => {
@@ -85,4 +86,51 @@ test('el mismo celular con y sin +57 es duplicado', () => {
 
 test('numeros de otros paises se guardan completos', () => {
   assert.equal(validarCliente({ ...base, telefono: '+1 305 555 1234' }).valor.telefono, '13055551234');
+});
+
+test('autorizacion se normaliza', () => {
+  const v = (autoriza) => validarCliente({ ...base, autoriza }).valor.autoriza;
+  assert.equal(v('si'), true);
+  assert.equal(v('no'), false);
+  assert.equal(v(true), true);
+  assert.equal(v(false), false);
+  assert.equal(v(1), true);
+  assert.equal(v(0), false);
+  assert.equal(v(undefined), null);
+  assert.equal(v(''), null);
+  assert.equal(v('quizas'), null);
+});
+
+test('la fecha solo cambia si cambia la respuesta', () => {
+  const db = abrirDb(':memory:', { passwordAdmin: 'admin-clave' });
+  const usuarios = repoUsuarios(db);
+  const admin = usuarios.autenticar('admin', 'admin-clave');
+  const laura = usuarios.crear({ nombre: 'Laura Gómez', usuario: 'laura', password: 'laura1234' });
+  const r = repo(db);
+  const c = r.crear(validarCliente({ ...base, autoriza: 'si' }).valor, admin.id);
+  assert.equal(c.autoriza, 1);
+  assert.equal(c.autoriza_por, admin.id);
+  assert.equal(c.autoriza_por_nombre, 'Administrador');
+  assert.ok(c.autoriza_fecha);
+  db.prepare('UPDATE clientes SET autoriza_fecha = ? WHERE id = ?').run('2020-01-01T00:00:00.000Z', c.id);
+  const igual = r.actualizar(c.id, validarCliente({ ...base, nombre: 'Ana María', autoriza: 'si' }).valor, laura.id);
+  assert.equal(igual.nombre, 'Ana María');
+  assert.equal(igual.autoriza_fecha, '2020-01-01T00:00:00.000Z');
+  assert.equal(igual.autoriza_por, admin.id);
+  const cambio = r.actualizar(c.id, validarCliente({ ...base, autoriza: 'no' }).valor, laura.id);
+  assert.equal(cambio.autoriza, 0);
+  assert.equal(cambio.autoriza_por, laura.id);
+  assert.equal(cambio.autoriza_por_nombre, 'Laura Gómez');
+  assert.notEqual(cambio.autoriza_fecha, '2020-01-01T00:00:00.000Z');
+});
+
+test('editar sin respuesta conserva el estado', () => {
+  const r = repo(abrirDb(':memory:'));
+  const no = r.crear(validarCliente({ ...base, autoriza: 'no' }).valor);
+  assert.equal(r.actualizar(no.id, validarCliente(base).valor).autoriza, 0);
+  const sin = r.crear(validarCliente({ ...base, telefono: '3110000000' }).valor);
+  assert.equal(sin.autoriza, null);
+  const sigue = r.actualizar(sin.id, validarCliente({ ...base, telefono: '3110000000' }).valor);
+  assert.equal(sigue.autoriza, null);
+  assert.equal(sigue.autoriza_fecha, null);
 });

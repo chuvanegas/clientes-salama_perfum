@@ -17,7 +17,8 @@ async function conVendedor(app) {
   const v = await request(app).post('/api/usuarios').set(admin).send({ nombre: 'Laura', usuario: 'laura', password: 'laura1234' });
   return { admin, vendedor: await login(app, 'laura', 'laura1234'), laura: v.body };
 }
-const cliente = { nombre: 'Ana', telefono: '3001234567', dia: 5, mes: 6 };
+const cliente = { nombre: 'Ana', telefono: '3001234567', dia: 5, mes: 6, autoriza: 'si' };
+const hoyCsv = () => new Date().toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric' });
 
 test('salud responde sin login', async () => {
   const r = await request(nueva()).get('/api/salud');
@@ -86,6 +87,21 @@ test('crud de clientes y quien lo registro', async () => {
   assert.equal((await request(app).delete(`/api/clientes/${c.body.id}`).set(admin)).status, 204);
   assert.equal((await request(app).delete(`/api/clientes/${c.body.id}`).set(admin)).status, 404);
   assert.equal((await request(app).put('/api/clientes/999').set(admin).send(cliente)).status, 404);
+});
+
+test('cliente nuevo exige autorizacion', async () => {
+  const app = nueva();
+  const auth = await login(app);
+  const sin = await request(app).post('/api/clientes').set(auth).send({ ...cliente, autoriza: undefined });
+  assert.equal(sin.status, 400);
+  assert.equal(sin.body.error, 'Indica si el cliente autoriza el tratamiento de datos');
+  const si = await request(app).post('/api/clientes').set(auth).send(cliente);
+  assert.equal(si.status, 201);
+  assert.equal(si.body.autoriza, 1);
+  assert.equal(si.body.autoriza_por_nombre, 'Administrador');
+  const edit = await request(app).put(`/api/clientes/${si.body.id}`).set(auth).send({ ...cliente, autoriza: undefined, nombre: 'Ana B' });
+  assert.equal(edit.status, 200);
+  assert.equal(edit.body.autoriza, 1);
 });
 
 test('vendedor no puede acciones de admin', async () => {
@@ -166,8 +182,8 @@ test('errores 400 y 409 de clientes', async () => {
 test('export csv', async () => {
   const app = nueva();
   const { admin, vendedor } = await conVendedor(app);
-  await request(app).post('/api/clientes').set(vendedor).send({ nombre: 'Ñandú "el ave"', telefono: '3001112233', dia: 3, mes: 1, anio: 1990, notas: 'Prefiere; floral' });
-  await request(app).post('/api/clientes').set(admin).send({ nombre: '=cmd', telefono: '3004445566', dia: 25, mes: 12 });
+  await request(app).post('/api/clientes').set(vendedor).send({ nombre: 'Ñandú "el ave"', telefono: '3001112233', dia: 3, mes: 1, anio: 1990, notas: 'Prefiere; floral', autoriza: 'si' });
+  await request(app).post('/api/clientes').set(admin).send({ nombre: '=cmd', telefono: '3004445566', dia: 25, mes: 12, autoriza: 'no' });
   const r = await request(app).get('/api/clientes/export.csv').set(admin).buffer(true).parse((res, cb) => {
     const chunks = [];
     res.on('data', (c) => chunks.push(c));
@@ -179,9 +195,9 @@ test('export csv', async () => {
   const buf = r.body;
   assert.deepEqual([...buf.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
   const lineas = buf.subarray(3).toString('utf8').trim().split('\r\n');
-  assert.equal(lineas[0], 'Nombre;Teléfono;Cumpleaños;Año;Notas;Registrado por');
-  assert.equal(lineas[1], "'=cmd;3004445566;25/12;;;Administrador");
-  assert.equal(lineas[2], '"Ñandú ""el ave""";3001112233;03/01;1990;"Prefiere; floral";Laura');
+  assert.equal(lineas[0], 'Nombre;Teléfono;Cumpleaños;Año;Notas;Registrado por;Autoriza mensajes;Fecha autorización');
+  assert.equal(lineas[1], `'=cmd;3004445566;25/12;;;Administrador;No;${hoyCsv()}`);
+  assert.equal(lineas[2], `"Ñandú ""el ave""";3001112233;03/01;1990;"Prefiere; floral";Laura;Sí;${hoyCsv()}`);
 });
 
 test('cors permite vercel y bloquea otros origenes', async () => {

@@ -15,16 +15,25 @@ fs.mkdirSync(capturas, { recursive: true });
 const PORT = 3999;
 const BASE = `http://localhost:${PORT}`;
 const datos = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-'));
+const hoy = new Date();
+const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const pasado = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 2);
+const manana = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1);
+
+// Cliente de antes de existir la casilla: queda "sin preguntar".
+{
+  const { abrirDb } = await import('../src/db.js');
+  const { repo } = await import('../src/clientes.js');
+  const db = abrirDb(path.join(datos, 'clientes.db'), { passwordAdmin: 'clave-salma' });
+  repo(db).crear({ nombre: 'Carla Ruiz', telefono: '3205551111', dia: manana.getDate(), mes: manana.getMonth() + 1, anio: null, notas: '' });
+  db.close();
+}
 
 const srv = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', path.join(aqui, '../src/index.js')], {
   env: { ...process.env, APP_PASSWORD: 'clave-salma', APP_SECRET: 'x'.repeat(64), DATA_DIR: datos, PORT: String(PORT), WEB_DIR: path.join(aqui, '../../web') },
   stdio: 'inherit',
 });
 await new Promise((r) => setTimeout(r, 800));
-
-const hoy = new Date();
-const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-const pasado = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 2);
 
 async function entrar(page, usuario, password) {
   await page.getByLabel('Usuario').fill(usuario);
@@ -53,6 +62,7 @@ try {
   await page.getByLabel('Contraseña').fill('clave-salma');
   await page.getByRole('button', { name: 'Entrar' }).click();
   await page.getByText('Hoy nadie cumple años').waitFor();
+  await page.locator('.semana').getByText('Carla Ruiz').waitFor();
   await page.screenshot({ path: path.join(capturas, 'celular-0-vacio.png') });
 
   await page.getByRole('link', { name: 'Vendedores' }).click();
@@ -73,7 +83,7 @@ try {
   await entrar(page, 'laura', 'laura1234');
   assert.equal(await page.getByRole('link', { name: 'Vendedores' }).count(), 0);
   const dc = page.locator('#dialogo-cliente');
-  for (const [n, tel, d] of [['Ana Pérez', '3001234567', hoy], ['Beatriz Gómez', '3109876543', pasado]]) {
+  for (const [n, tel, d, autoriza] of [['Ana Pérez', '3001234567', hoy, 'Sí'], ['Beatriz Gómez', '3109876543', pasado, 'No']]) {
     await page.getByRole('link', { name: 'Clientes' }).click();
     await page.getByRole('button', { name: 'Agregar cliente' }).click();
     await dc.getByLabel('Nombre').fill(n);
@@ -81,6 +91,7 @@ try {
     await dc.getByLabel('Día').selectOption(String(d.getDate()));
     await dc.getByLabel('Mes').selectOption(meses[d.getMonth()]);
     if (n === 'Ana Pérez') await dc.getByLabel('Año (opcional)').fill('1990');
+    await dc.getByRole('radio', { name: autoriza, exact: true }).check();
     await dc.getByRole('button', { name: 'Guardar cliente' }).click();
     await page.getByText('Cliente guardado').waitFor();
   }
@@ -88,12 +99,21 @@ try {
   await dc.getByLabel('Nombre').fill('Copia');
   await dc.getByLabel('Teléfono').fill('300 123 4567');
   await dc.getByRole('button', { name: 'Guardar cliente' }).click();
+  await dc.getByText('Indica si el cliente autoriza el tratamiento de datos').waitFor();
+  await dc.getByRole('radio', { name: 'Sí', exact: true }).check();
+  await dc.getByRole('button', { name: 'Guardar cliente' }).click();
   await dc.getByText('Ya existe un cliente con ese teléfono').waitFor();
   await dc.getByRole('button', { name: 'Cancelar' }).click();
   await page.locator('.cliente', { hasText: 'Ana Pérez' }).click();
   assert.equal(await dc.getByRole('button', { name: 'Borrar' }).isVisible(), false);
   await dc.getByText('Registrado por Laura Gómez').waitFor();
+  assert.equal(await dc.getByRole('radio', { name: 'Sí', exact: true }).isChecked(), true);
+  await page.screenshot({ path: path.join(capturas, 'celular-5-autorizacion.png') });
+  assert.match(await dc.locator('.autoriza-dialogo').innerText(), /^Autorizó el \d+ de \S+ de \d{4} · Laura Gómez$/);
   await dc.getByRole('button', { name: 'Cancelar' }).click();
+  await page.locator('.cliente', { hasText: 'Ana Pérez' }).getByText('Autoriza', { exact: true }).waitFor();
+  await page.locator('.cliente', { hasText: 'Beatriz Gómez' }).getByText('No desea mensajes').waitFor();
+  await page.locator('.cliente', { hasText: 'Carla Ruiz' }).getByText('Sin preguntar').waitFor();
   await page.getByLabel('Buscar').fill('beat');
   assert.equal(await page.locator('.cliente').count(), 1);
   await page.screenshot({ path: path.join(capturas, 'celular-2-clientes.png') });
@@ -101,7 +121,12 @@ try {
   await page.locator('.hoy').getByText('Ana Pérez').waitFor();
   const href = await page.locator('.hoy a.wa').first().getAttribute('href');
   assert.match(href, /^https:\/\/wa\.me\/573001234567\?text=/);
-  await page.locator('.semana').getByText('Beatriz Gómez').waitFor();
+  const beatriz = page.locator('.semana li', { hasText: 'Beatriz Gómez' });
+  await beatriz.getByText('No desea mensajes').waitFor();
+  assert.equal(await beatriz.locator('a.wa').count(), 0);
+  const carla = page.locator('.semana li', { hasText: 'Carla Ruiz' });
+  await carla.getByText('Falta preguntar autorización').waitFor();
+  assert.equal(await carla.locator('a.wa').count(), 1);
   await page.screenshot({ path: path.join(capturas, 'celular-1-inicio.png'), fullPage: true });
   await page.getByRole('link', { name: 'Ajustes' }).click();
   await page.getByText('Sesión: Laura Gómez (vendedor)').waitFor();
@@ -131,7 +156,7 @@ try {
   await pc.locator('.cliente', { hasText: 'Beatriz Gómez' }).click();
   await pc.locator('#dialogo-cliente').getByRole('button', { name: 'Borrar' }).click();
   await pc.getByText('Cliente borrado').waitFor();
-  assert.equal(await pc.locator('.cliente').count(), 1);
+  assert.equal(await pc.locator('.cliente').count(), 2);
   await pc.getByRole('link', { name: 'Vendedores' }).click();
   await pc.locator('.vendedor', { hasText: 'Laura Gómez' }).getByRole('button', { name: 'Desactivar' }).click();
   await pc.locator('.vendedor', { hasText: 'Laura Gómez' }).getByText('Inactivo').waitFor();

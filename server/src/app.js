@@ -86,6 +86,7 @@ export function crearApp({ db, secret, origenes = [], webDir, trustProxy = 1 }) 
   app.post('/api/clientes', exigirToken, (req, res) => {
     const v = validarCliente(req.body);
     if (!v.ok) return res.status(400).json({ error: v.error });
+    if (v.valor.autoriza === null) return res.status(400).json({ error: 'Indica si el cliente autoriza el tratamiento de datos' });
     guardar(res, () => res.status(201).json(repo.crear(v.valor, req.usuario.id)));
   });
 
@@ -93,7 +94,7 @@ export function crearApp({ db, secret, origenes = [], webDir, trustProxy = 1 }) 
     const v = validarCliente(req.body);
     if (!v.ok) return res.status(400).json({ error: v.error });
     guardar(res, () => {
-      const c = repo.actualizar(req.params.id, v.valor);
+      const c = repo.actualizar(req.params.id, v.valor, req.usuario.id);
       return c ? res.json(c) : res.status(404).json({ error: 'Cliente no encontrado' });
     });
   });
