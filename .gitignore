@@ -1,0 +1,7 @@
+node_modules/
+.superpowers/
+deploy/.env
+*.db
+*.db-*
+test-results/
+.vercel

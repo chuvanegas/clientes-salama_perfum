@@ -1,0 +1,78 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { abrirDb } from '../src/db.js';
+import { validarCliente, repo } from '../src/clientes.js';
+
+const base = { nombre: 'Ana Pérez', telefono: '3001234567', dia: 15, mes: 3 };
+
+test('cliente valido pasa y normaliza campos', () => {
+  const r = validarCliente({ ...base, nombre: '  Ana Pérez  ', telefono: '+57 300 123-4567', anio: '1990', notas: 'Le gusta Chanel' });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.valor, { nombre: 'Ana Pérez', telefono: '573001234567', dia: 15, mes: 3, anio: 1990, notas: 'Le gusta Chanel' });
+});
+
+test('anio y notas son opcionales', () => {
+  const r = validarCliente({ ...base, anio: '' });
+  assert.equal(r.ok, true);
+  assert.equal(r.valor.anio, null);
+  assert.equal(r.valor.notas, '');
+});
+
+test('errores de validacion en español', () => {
+  const casos = [
+    [{ ...base, nombre: '   ' }, 'El nombre es obligatorio'],
+    [{ ...base, nombre: 'x'.repeat(101) }, 'El nombre es demasiado largo'],
+    [{ ...base, telefono: '' }, 'El teléfono debe tener entre 7 y 15 dígitos'],
+    [{ ...base, telefono: '123' }, 'El teléfono debe tener entre 7 y 15 dígitos'],
+    [{ ...base, mes: 13 }, 'El mes no es válido'],
+    [{ ...base, mes: undefined }, 'El mes no es válido'],
+    [{ ...base, dia: 0 }, 'El día no es válido para ese mes'],
+    [{ ...base, dia: 31, mes: 4 }, 'El día no es válido para ese mes'],
+    [{ ...base, dia: 30, mes: 2 }, 'El día no es válido para ese mes'],
+    [{ ...base, anio: 1899 }, 'El año no es válido'],
+    [{ ...base, anio: new Date().getFullYear() + 1 }, 'El año no es válido'],
+    [{ ...base, notas: 'n'.repeat(501) }, 'Las notas son demasiado largas'],
+  ];
+  for (const [input, error] of casos) {
+    assert.deepEqual(validarCliente(input), { ok: false, error }, JSON.stringify(input));
+  }
+});
+
+test('29 de febrero es valido', () => {
+  assert.equal(validarCliente({ ...base, dia: 29, mes: 2 }).ok, true);
+});
+
+test('29 de febrero con año no bisiesto no es valido', () => {
+  assert.deepEqual(validarCliente({ ...base, dia: 29, mes: 2, anio: 1991 }), { ok: false, error: 'El día no es válido para ese mes' });
+});
+
+test('normaliza telefono y detecta duplicado con formato distinto', () => {
+  const r = repo(abrirDb(':memory:'));
+  r.crear(validarCliente({ ...base, telefono: '300 123-4567' }).valor);
+  assert.throws(() => r.crear(validarCliente({ ...base, nombre: 'Otra', telefono: '3001234567' }).valor), (e) => e.code === 'DUPLICADO');
+});
+
+test('crud del repositorio', () => {
+  const r = repo(abrirDb(':memory:'));
+  const c = r.crear(validarCliente(base).valor);
+  assert.equal(typeof c.id, 'number');
+  assert.equal(c.nombre, 'Ana Pérez');
+  assert.ok(c.creado);
+  const b = r.crear(validarCliente({ ...base, nombre: 'Beatriz', telefono: '3110000000' }).valor);
+  r.crear(validarCliente({ ...base, nombre: 'ángela', telefono: '3120000000' }).valor);
+  assert.deepEqual(r.listar().map((x) => x.nombre), ['Ana Pérez', 'ángela', 'Beatriz']);
+  const act = r.actualizar(b.id, validarCliente({ ...base, nombre: 'Beatriz Gómez', telefono: '3110000000' }).valor);
+  assert.equal(act.nombre, 'Beatriz Gómez');
+  assert.equal(r.obtener(b.id).nombre, 'Beatriz Gómez');
+  assert.equal(r.actualizar(9999, validarCliente(base).valor), null);
+  assert.equal(r.borrar(b.id), true);
+  assert.equal(r.borrar(b.id), false);
+  assert.equal(r.obtener(b.id), null);
+});
+
+test('actualizar a un telefono de otro cliente es duplicado', () => {
+  const r = repo(abrirDb(':memory:'));
+  r.crear(validarCliente(base).valor);
+  const b = r.crear(validarCliente({ ...base, telefono: '3110000000' }).valor);
+  assert.throws(() => r.actualizar(b.id, validarCliente(base).valor), (e) => e.code === 'DUPLICADO');
+});
