@@ -60,8 +60,19 @@ Elegida por la dueña: **A**.
   dueña pega en el VPS. El script instala Docker si falta, pide la contraseña de
   la app, genera el `.env` y levanta todo con `docker compose`. Nadie comparte la
   contraseña de root.
-- Si los puertos 80 y 443 del VPS ya están ocupados por otro servicio, el
-  script lo detecta y avisa antes de seguir.
+- **Respetar las otras apps del servidor (pedido de la dueña).** El script:
+  - instala todo solo en `/opt/clientes-salama` con su propio proyecto de
+    Docker Compose (`clientes-salama`) y su propia red;
+  - nunca detiene, reinicia, borra ni modifica otros contenedores, ni corre
+    `docker system prune`, ni reinicia el servicio de Docker;
+  - la app solo escucha en `127.0.0.1` en un puerto libre (por defecto 3210);
+  - tiene un modo `--revisar` que solo muestra lo que hay (puertos y
+    contenedores) sin cambiar nada;
+  - si los puertos 80/443 están libres, levanta su propio Caddy con HTTPS;
+  - si están ocupados (nginx, Apache, Traefik, otro Caddy), NO levanta Caddy:
+    muestra qué servicio los usa y da el bloque de configuración para ese proxy.
+    Con nginx ofrece agregarlo como un archivo nuevo y separado, solo con
+    confirmación, valida con `nginx -t` y si falla lo quita sin recargar nada.
 - **Respaldo:** copia diaria del archivo SQLite dentro del volumen, con
   rotación de 14 días. Además, en la app, un botón para descargar los clientes en
   CSV (se abre en Excel).
@@ -121,4 +132,5 @@ bisiestos. El "hoy" se calcula con la hora del celular o PC de la dueña.
   él.
 - **Vercel:** conectar el repositorio. Si el conector de Vercel lo permite, lo
   hago yo.
-- **Código de país para WhatsApp:** pendiente de confirmar.
+- **Código de país para WhatsApp:** Colombia, 57 (confirmado). Los teléfonos de
+  10 dígitos o menos reciben el prefijo 57; los más largos se usan tal cual.
