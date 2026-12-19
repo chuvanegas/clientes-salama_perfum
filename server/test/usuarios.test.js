@@ -6,7 +6,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { abrirDb } from '../src/db.js';
 import { repo, validarCliente } from '../src/clientes.js';
-import { hashPassword, verificarPassword, validarUsuarioNuevo, repoUsuarios } from '../src/usuarios.js';
+import { hashPassword, verificarPassword, validarUsuarioNuevo, repoUsuarios, restablecerAdmin } from '../src/usuarios.js';
 
 const nuevo = { nombre: 'Laura Gómez', usuario: 'laura', password: 'clave1234' };
 
@@ -81,4 +81,19 @@ test('cliente nuevo guarda quien lo registro', () => {
   const c = repo(db).crear(validarCliente({ nombre: 'Bea', telefono: '3110000000', dia: 1, mes: 1 }).valor, laura.id);
   assert.equal(c.registrado_por, 'Laura Gómez');
   assert.equal(repo(db).obtener(c.id).creado_por, laura.id);
+});
+
+test('restablecer la contraseña del administrador', () => {
+  const db = abrirDb(':memory:', { passwordAdmin: 'clave-vieja' });
+  const usuarios = repoUsuarios(db);
+  assert.throws(() => restablecerAdmin(db, 'corta'), /al menos 8 caracteres/);
+  restablecerAdmin(db, 'clave-nueva');
+  assert.equal(usuarios.autenticar('admin', 'clave-vieja'), null);
+  assert.equal(usuarios.autenticar('admin', 'clave-nueva').rol, 'admin');
+});
+
+test('restablecer crea el administrador si no existe', () => {
+  const db = abrirDb(':memory:');
+  restablecerAdmin(db, 'clave-nueva');
+  assert.equal(repoUsuarios(db).autenticar('admin', 'clave-nueva').rol, 'admin');
 });

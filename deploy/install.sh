@@ -3,6 +3,7 @@
 #
 #   Solo revisar (no cambia nada):  bash install.sh --revisar
 #   Instalar o actualizar:          bash install.sh
+#   Olvidé la clave del admin:      bash install.sh --nueva-clave
 #
 # Reglas: todo queda en /opt/clientes-salama y en el proyecto Docker
 # "clientes-salama". Nunca detiene, reinicia ni borra otros contenedores,
@@ -63,6 +64,22 @@ revisar() {
 
 [ "${1:-}" = "--revisar" ] && { revisar; exit 0; }
 [ "$(id -u)" -eq 0 ] || morir "Ejecuta este instalador como root."
+
+nueva_clave() {
+  [ "$(docker ps --filter name=^clientes-salama-app$ --format '{{.Names}}')" = clientes-salama-app ] ||
+    morir "La app no está corriendo. Instálala primero con: bash install.sh"
+  while true; do
+    read -r -s -p "Nueva contraseña del usuario admin (mínimo 8 caracteres): " P1 </dev/tty; echo
+    read -r -s -p "Repite la contraseña: " P2 </dev/tty; echo
+    if [ "$P1" != "$P2" ]; then amarillo "No coinciden. Intenta de nuevo."; continue; fi
+    if [ ${#P1} -lt 8 ]; then amarillo "Muy corta. Usa al menos 8 caracteres."; continue; fi
+    break
+  done
+  printf '%s\n' "$P1" | docker exec -i clientes-salama-app \
+    node --disable-warning=ExperimentalWarning server/src/clave-admin.js
+  unset P1 P2
+}
+[ "${1:-}" = "--nueva-clave" ] && { nueva_clave; exit 0; }
 
 # ---------------------------------------------------------------- herramientas
 info "Revisando herramientas"

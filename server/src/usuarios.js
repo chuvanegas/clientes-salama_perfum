@@ -96,3 +96,16 @@ export function repoUsuarios(db) {
   };
   return r;
 }
+
+/** Pone una contraseña nueva al usuario "admin" (lo crea si no existe). Para quien olvidó su clave. */
+export function restablecerAdmin(db, password) {
+  if (String(password ?? '').length < 8) throw new Error(ERR_PASSWORD);
+  const hash = hashPassword(password);
+  const admin = db.prepare(`SELECT id FROM usuarios WHERE usuario = 'admin'`).get();
+  if (admin) {
+    db.prepare(`UPDATE usuarios SET hash = ?, rol = 'admin', activo = 1 WHERE id = ?`).run(hash, admin.id);
+  } else {
+    db.prepare(`INSERT INTO usuarios (nombre, usuario, hash, rol, activo, creado)
+      VALUES ('Administrador', 'admin', ?, 'admin', 1, ?)`).run(hash, new Date().toISOString());
+  }
+}

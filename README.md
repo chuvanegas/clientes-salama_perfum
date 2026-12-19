@@ -90,6 +90,18 @@ correr el instalador.
 - En el celular: menú del navegador → **Agregar a la pantalla de inicio** para
   tenerla como app.
 
+## Olvidé la contraseña del administrador
+
+En el servidor, como root:
+
+```bash
+bash /opt/clientes-salama/deploy/install.sh --nueva-clave
+```
+
+Pide la contraseña nueva dos veces y la aplica al usuario **admin**. No toca a
+los vendedores ni a los clientes. (La contraseña de `.env` solo se usa para
+crear el administrador la primera vez.)
+
 ## Respaldos
 
 - Copia automática diaria de la base de datos; se guardan los últimos 14 días.
