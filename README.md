@@ -80,6 +80,11 @@ correr el instalador.
   abre WhatsApp con el mensaje listo.
 - **Clientes:** buscar, agregar y editar. Cada cliente muestra quién lo
   registró. Solo el administrador puede borrar.
+- **Autorización de datos:** cada cliente responde si autoriza que la
+  perfumería guarde sus datos y le escriba por WhatsApp (Ley 1581 de 2012). Es
+  obligatoria para clientes nuevos. Queda la fecha y quién la marcó. Si dice
+  **No**, Inicio no muestra el botón de WhatsApp. Los clientes anteriores
+  aparecen como "Sin preguntar" y conservan el botón hasta que se les pregunte.
 - **Vendedores** (solo el administrador): crear vendedores con usuario y
   contraseña, cambiarles la contraseña o desactivarlos. Un vendedor
   desactivado no puede entrar, pero sus clientes se quedan.

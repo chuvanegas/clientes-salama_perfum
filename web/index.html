@@ -41,6 +41,14 @@
           <label>Año (opcional)<input name="anio" type="number" inputmode="numeric" min="1900" placeholder="1990"></label>
         </div>
       </fieldset>
+      <fieldset class="autorizacion">
+        <legend>¿Autoriza a Perfumería Salma a guardar sus datos y enviarle mensajes por WhatsApp (como felicitaciones de cumpleaños)?</legend>
+        <div class="opciones">
+          <label class="opcion"><input type="radio" name="autoriza" value="si"> Sí</label>
+          <label class="opcion"><input type="radio" name="autoriza" value="no"> No</label>
+        </div>
+        <p class="autoriza-dialogo" hidden></p>
+      </fieldset>
       <label>Notas<textarea name="notas" rows="2" maxlength="500" placeholder="Perfume favorito, talla de regalo…"></textarea></label>
       <p class="error" role="alert" hidden></p>
       <div class="acciones">

@@ -63,6 +63,24 @@ function botonWhatsApp(c, conTexto) {
   }, iconoWhatsApp(), conTexto ? `Felicitar a ${nombre}` : null);
 }
 
+/** Botón de WhatsApp según la autorización: No → sin botón; sin preguntar → botón y aviso. */
+function contacto(c, conTexto) {
+  if (c.autoriza === 0) return { boton: null, nota: 'No desea mensajes' };
+  return { boton: botonWhatsApp(c, conTexto), nota: c.autoriza === 1 ? null : 'Falta preguntar autorización' };
+}
+
+/** Etiqueta de la autorización para la lista de clientes. */
+function estadoAutoriza(c) {
+  if (c.autoriza === 1) return h('span', { class: 'estado activo' }, 'Autoriza');
+  if (c.autoriza === 0) return h('span', { class: 'estado no' }, 'No desea mensajes');
+  return h('span', { class: 'estado apagado' }, 'Sin preguntar');
+}
+
+function fechaLarga(iso) {
+  const d = new Date(iso);
+  return `${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}`;
+}
+
 function iconoWhatsApp() {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
@@ -119,10 +137,14 @@ async function vistaInicio() {
 
   let contenidoHoy;
   if (g.hoy.length) {
-    contenidoHoy = h('ul', { class: 'festejados' }, g.hoy.map((c) => h('li', {},
-      h('p', { class: 'nombre-grande' }, c.nombre),
-      h('p', { class: 'detalle' }, [c.edad ? `Cumple ${c.edad} años` : 'Cumple años hoy', c.notas ? ` · ${c.notas}` : ''].join('')),
-      botonWhatsApp(c, true))));
+    contenidoHoy = h('ul', { class: 'festejados' }, g.hoy.map((c) => {
+      const { boton, nota } = contacto(c, true);
+      return h('li', {},
+        h('p', { class: 'nombre-grande' }, c.nombre),
+        h('p', { class: 'detalle' }, [c.edad ? `Cumple ${c.edad} años` : 'Cumple años hoy', c.notas ? ` · ${c.notas}` : ''].join('')),
+        nota ? h('p', { class: 'nota-autoriza' }, nota) : null,
+        boton);
+    }));
   } else {
     const proximos = lista.map((c) => ({ ...c, dias: diasHastaCumple(c, hoy) })).sort((a, b) => a.dias - b.dias);
     const p = proximos[0];
@@ -134,10 +156,12 @@ async function vistaInicio() {
 
   const filas = (items) => h('ul', { class: 'proximos' }, items.map((c) => {
     const fecha = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + c.dias);
+    const { boton, nota } = contacto(c, false);
     return h('li', {},
       h('span', { class: 'dia' }, h('small', {}, DIAS_SEMANA[fecha.getDay()]), String(fecha.getDate())),
-      h('span', { class: 'quien' }, h('strong', {}, c.nombre), h('small', {}, [cuando(c.dias), c.edad ? `cumple ${c.edad}` : null].filter(Boolean).join(' · '))),
-      botonWhatsApp(c, false));
+      h('span', { class: 'quien' }, h('strong', {}, c.nombre), h('small', {}, [cuando(c.dias), c.edad ? `cumple ${c.edad}` : null].filter(Boolean).join(' · ')),
+        nota ? h('small', { class: 'nota-autoriza' }, nota) : null),
+      boton);
   }));
 
   const seccion = (clase, titulo, items, vacio) => h('section', { class: `grupo ${clase}` },
@@ -169,7 +193,8 @@ async function vistaClientes() {
         h('strong', {}, c.nombre),
         h('span', {}, telefonoBonito(c.telefono)),
         h('span', { class: 'cumple' }, fechaCorta(c)),
-        c.registrado_por ? h('span', { class: 'registro' }, `Registrado por ${c.registrado_por}`) : null))));
+        c.registrado_por ? h('span', { class: 'registro' }, `Registrado por ${c.registrado_por}`) : null,
+        estadoAutoriza(c)))));
     if (!lista.length) contenedor.replaceChildren(h('li', { class: 'nada' }, 'Aún no tienes clientes. Agrega el primero con el botón «Agregar cliente».'));
     else if (!visibles.length) contenedor.replaceChildren(h('li', { class: 'nada' }, `Ningún cliente coincide con «${buscar.value}».`));
   }
@@ -321,6 +346,12 @@ function abrirDialogo(c) {
   const registro = form.querySelector('.registro-dialogo');
   registro.hidden = !c?.registrado_por;
   registro.textContent = c?.registrado_por ? `Registrado por ${c.registrado_por}` : '';
+  const textoAutoriza = form.querySelector('.autoriza-dialogo');
+  const marcada = c?.autoriza === 1 ? 'si' : c?.autoriza === 0 ? 'no' : null;
+  for (const r of form.querySelectorAll('[name="autoriza"]')) r.checked = r.value === marcada;
+  textoAutoriza.hidden = !(marcada && c.autoriza_fecha);
+  textoAutoriza.textContent = textoAutoriza.hidden ? ''
+    : [`${marcada === 'si' ? 'Autorizó' : 'No autorizó'} el ${fechaLarga(c.autoriza_fecha)}`, c.autoriza_por_nombre].filter(Boolean).join(' · ');
   if (c) {
     form.nombre.value = c.nombre;
     form.telefono.value = telefonoBonito(c.telefono);

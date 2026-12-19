@@ -240,3 +240,17 @@ button.chico { padding: .5rem .9rem; min-height: 2.25rem; font-size: .875rem; }
   .pestanas a { padding: .35rem .55rem; }
   .vendedor .botones { margin-left: 0; width: 100%; }
 }
+
+/* ---------- Autorización de datos ---------- */
+.autorizacion legend { font-weight: 500; line-height: 1.35; }
+.opciones { display: flex; gap: 1.5rem; }
+label.opcion { display: flex; align-items: center; gap: .5rem; font-size: 1rem; cursor: pointer; padding: .35rem 0; }
+.opcion input { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--ciruela); }
+.autoriza-dialogo { margin: .35rem 0 0; color: var(--suave); font-size: .9rem; }
+.cliente .registro { grid-column: 1; }
+.cliente .cumple { justify-self: end; }
+.cliente .estado { grid-column: 2; justify-self: end; align-self: center; font-size: .75rem; }
+.estado.no { background: #F8E4E8; color: var(--rojo); }
+.nota-autoriza { color: var(--suave); font-size: .8rem; }
+.etiqueta .nota-autoriza { color: #D9C9DC; margin: .5rem 0 0; font-size: .9rem; }
+.proximos .nota-autoriza { font-style: italic; }
