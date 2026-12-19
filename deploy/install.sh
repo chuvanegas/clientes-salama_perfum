@@ -4,6 +4,7 @@
 #   Solo revisar (no cambia nada):  bash install.sh --revisar
 #   Instalar o actualizar:          bash install.sh
 #   Olvidé la clave del admin:      bash install.sh --nueva-clave
+#   Actualización automática:       bash install.sh --automatico
 #
 # Reglas: todo queda en /opt/clientes-salama y en el proyecto Docker
 # "clientes-salama". Nunca detiene, reinicia ni borra otros contenedores,
@@ -80,6 +81,57 @@ nueva_clave() {
   unset P1 P2
 }
 [ "${1:-}" = "--nueva-clave" ] && { nueva_clave; exit 0; }
+
+# Crea la llave para que GitHub actualice la app sola. La llave queda LIMITADA: con ella solo se
+# puede correr deploy/actualizar.sh (ni consola, ni otros comandos, ni túneles). La parte privada
+# se muestra una sola vez para pegarla en GitHub y no queda guardada en el servidor.
+automatico() {
+  local env_file="$DIR/deploy/.env"
+  local auth="${AUTH_KEYS:-/root/.ssh/authorized_keys}"
+  local host_pub="${HOST_KEY_PUB:-/etc/ssh/ssh_host_ed25519_key.pub}"
+  [ -f "$env_file" ] || morir "La app no está instalada. Instálala primero con: bash install.sh"
+  [ -f "$DIR/deploy/actualizar.sh" ] || morir "Falta $DIR/deploy/actualizar.sh. Actualiza primero con: bash install.sh"
+  [ -f "$host_pub" ] || morir "No se encontró la llave del servidor ($host_pub)."
+  command -v ssh-keygen >/dev/null 2>&1 || morir "Falta ssh-keygen (paquete openssh-client)."
+
+  local dominio puerto host_known tmp secreto
+  # shellcheck disable=SC1090
+  dominio="$(. "$env_file"; echo "${DOMINIO:-$DOMINIO_PREDETERMINADO}")"
+  puerto="${PUERTO_SSH:-$(sshd -T 2>/dev/null | awk '$1 == "port" { print $2; exit }')}"
+  puerto="${puerto:-22}"
+  if [ "$puerto" = 22 ]; then host_known="$dominio"; else host_known="[$dominio]:$puerto"; fi
+
+  tmp="$(mktemp -d)"
+  # La llave privada temporal se borra aunque el instalador se corte a la mitad.
+  # shellcheck disable=SC2064 # $tmp se fija ahora: es local y ya no existe al salir
+  trap "rm -rf '$tmp'" EXIT
+  ssh-keygen -q -t ed25519 -N '' -C clientes-salama-github -f "$tmp/llave"
+  mkdir -p "$(dirname "$auth")"
+  touch "$auth"
+  chmod 600 "$auth"
+  # Reemplaza la llave de GitHub anterior (si había); las demás llaves no se tocan.
+  grep -v 'clientes-salama-github$' "$auth" >"$tmp/auth" || true
+  echo "restrict,command=\"/bin/bash $DIR/deploy/actualizar.sh\" $(cat "$tmp/llave.pub")" >>"$tmp/auth"
+  cat "$tmp/auth" >"$auth"
+  secreto="$(printf '%s %s\n%s %s\n%s\n' "$dominio" "$puerto" "$host_known" "$(cut -d' ' -f1,2 "$host_pub")" "$(cat "$tmp/llave")" | base64 -w0)"
+  rm -rf "$tmp"
+
+  info "Actualización automática"
+  verde "Se agregó una llave que SOLO puede actualizar esta app (en $auth)."
+  echo "Último paso, en GitHub:"
+  echo "  1. Abre https://github.com/chuvanegas/clientes-salama_perfum/settings/secrets/actions/new"
+  echo "  2. En 'Name' escribe:  DESPLIEGUE_SERVIDOR"
+  echo "  3. En 'Secret' pega la línea que está entre las marcas (es larga, cópiala completa):"
+  echo
+  echo "----- copia desde aquí -----"
+  echo "$secreto"
+  echo "----- hasta aquí -----"
+  echo
+  echo "  4. Pulsa 'Add secret'."
+  amarillo "No la pegues en ningún chat ni la compartas: con ella se puede actualizar tu app."
+  echo "Para cambiar la llave, vuelve a correr: bash $DIR/deploy/install.sh --automatico"
+}
+[ "${1:-}" = "--automatico" ] && { automatico; exit 0; }
 
 # ---------------------------------------------------------------- herramientas
 info "Revisando herramientas"
