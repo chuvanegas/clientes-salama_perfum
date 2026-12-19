@@ -8,7 +8,9 @@ function celda(v) {
 }
 
 const AUTORIZA = { 1: 'Sí', 0: 'No' };
-const fechaCorta = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '');
+// La perfumería está en Colombia: la fecha se escribe en su hora, no en la del servidor (UTC).
+const formatoFecha = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric' });
+const fechaCorta = (iso) => (iso ? formatoFecha.format(new Date(iso)) : '');
 
 export function clientesACsv(clientes) {
   const filas = [['Nombre', 'Teléfono', 'Cumpleaños', 'Año', 'Notas', 'Registrado por', 'Autoriza mensajes', 'Fecha autorización']];

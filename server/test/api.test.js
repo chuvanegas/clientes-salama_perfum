@@ -18,7 +18,7 @@ async function conVendedor(app) {
   return { admin, vendedor: await login(app, 'laura', 'laura1234'), laura: v.body };
 }
 const cliente = { nombre: 'Ana', telefono: '3001234567', dia: 5, mes: 6, autoriza: 'si' };
-const hoyCsv = () => new Date().toISOString().slice(0, 10).split('-').reverse().join('/');
+const hoyCsv = () => new Date().toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric' });
 
 test('salud responde sin login', async () => {
   const r = await request(nueva()).get('/api/salud');
