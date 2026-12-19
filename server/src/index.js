@@ -9,8 +9,9 @@ if (!APP_PASSWORD || !APP_SECRET || APP_SECRET.length < 32) {
   process.exit(1);
 }
 
-const db = abrirDb(path.join(DATA_DIR, 'clientes.db'));
-const app = crearApp({ db, password: APP_PASSWORD, secret: APP_SECRET, origenes: ALLOWED_ORIGINS.split(','), webDir: WEB_DIR });
+// APP_PASSWORD solo se usa para crear la cuenta "admin" la primera vez.
+const db = abrirDb(path.join(DATA_DIR, 'clientes.db'), { passwordAdmin: APP_PASSWORD });
+const app = crearApp({ db, secret: APP_SECRET, origenes: ALLOWED_ORIGINS.split(','), webDir: WEB_DIR });
 
 const dirRespaldos = path.join(DATA_DIR, 'backups');
 function respaldar() {

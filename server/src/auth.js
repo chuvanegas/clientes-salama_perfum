@@ -4,29 +4,26 @@ export const DURACION_TOKEN_MS = 30 * 24 * 3600 * 1000;
 
 const firmar = (datos, secret) => crypto.createHmac('sha256', secret).update(datos).digest('base64url');
 
-export function crearToken(secret, ahoraMs) {
-  const datos = Buffer.from(JSON.stringify({ iat: ahoraMs })).toString('base64url');
+export function crearToken(secret, ahoraMs, uid) {
+  const datos = Buffer.from(JSON.stringify({ uid, iat: ahoraMs })).toString('base64url');
   return `${datos}.${firmar(datos, secret)}`;
 }
 
-export function verificarToken(token, secret, ahoraMs) {
-  if (typeof token !== 'string') return false;
+/** Devuelve el id del usuario si el token es válido y no ha vencido; si no, null. */
+export function leerToken(token, secret, ahoraMs) {
+  if (typeof token !== 'string') return null;
   const [datos, firma, extra] = token.split('.');
-  if (!datos || !firma || extra !== undefined) return false;
+  if (!datos || !firma || extra !== undefined) return null;
   const esperada = Buffer.from(firmar(datos, secret));
   const recibida = Buffer.from(firma);
-  if (esperada.length !== recibida.length || !crypto.timingSafeEqual(esperada, recibida)) return false;
+  if (esperada.length !== recibida.length || !crypto.timingSafeEqual(esperada, recibida)) return null;
   try {
-    const { iat } = JSON.parse(Buffer.from(datos, 'base64url').toString('utf8'));
-    return Number.isFinite(iat) && iat <= ahoraMs + 60_000 && ahoraMs - iat < DURACION_TOKEN_MS;
+    const { uid, iat } = JSON.parse(Buffer.from(datos, 'base64url').toString('utf8'));
+    const vigente = Number.isFinite(iat) && iat <= ahoraMs + 60_000 && ahoraMs - iat < DURACION_TOKEN_MS;
+    return vigente && Number.isInteger(uid) ? uid : null;
   } catch {
-    return false;
+    return null;
   }
-}
-
-export function claveCorrecta(intento, password) {
-  const h = (s) => crypto.createHash('sha256').update(String(s ?? '')).digest();
-  return crypto.timingSafeEqual(h(intento), h(password));
 }
 
 /** Limita intentos fallidos por IP: max fallos en una ventana de tiempo. */

@@ -8,7 +8,7 @@ function celda(v) {
 }
 
 export function clientesACsv(clientes) {
-  const filas = [['Nombre', 'Teléfono', 'Cumpleaños', 'Año', 'Notas']];
-  for (const c of clientes) filas.push([c.nombre, c.telefono, `${dos(c.dia)}/${dos(c.mes)}`, c.anio ?? '', c.notas]);
+  const filas = [['Nombre', 'Teléfono', 'Cumpleaños', 'Año', 'Notas', 'Registrado por']];
+  for (const c of clientes) filas.push([c.nombre, c.telefono, `${dos(c.dia)}/${dos(c.mes)}`, c.anio ?? '', c.notas, c.registrado_por ?? '']);
   return '\uFEFF' + filas.map((f) => f.map(celda).join(';')).join('\r\n') + '\r\n';
 }
