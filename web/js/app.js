@@ -1,0 +1,323 @@
+import * as api from './api.js';
+import { urlApi, SERVIDOR_PREDETERMINADO } from './config.js';
+import { agrupar, linkWhatsApp, mensajeCumple, diasHastaCumple } from './cumples.js';
+
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const DIAS_SEMANA = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const MENSAJE_PREDETERMINADO = '¡Feliz cumpleaños, {nombre}! 🎉 En Perfumería Salma queremos celebrarte con un regalo especial. Te esperamos.';
+
+const ajustes = {
+  get codigoPais() { return localStorage.getItem('codigoPais') || '57'; },
+  get mensaje() { return localStorage.getItem('mensaje') || MENSAJE_PREDETERMINADO; },
+};
+
+const app = document.getElementById('app');
+const barra = document.querySelector('.barra');
+const dialogo = document.getElementById('dialogo-cliente');
+const form = document.getElementById('form-cliente');
+let clientes = null;
+
+/** Crea un elemento. Los textos siempre van como texto (nunca como HTML). */
+function h(tag, attrs = {}, ...hijos) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === false || v == null) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.className = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  el.append(...hijos.flat().filter((x) => x != null && x !== false));
+  return el;
+}
+
+function avisar(texto) {
+  const aviso = document.getElementById('aviso');
+  aviso.textContent = texto;
+  aviso.classList.add('visible');
+  clearTimeout(avisar.t);
+  avisar.t = setTimeout(() => aviso.classList.remove('visible'), 2800);
+}
+
+const fechaCorta = (c) => `${c.dia} de ${MESES[c.mes - 1]}`;
+const sinAcentos = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+function telefonoBonito(t) {
+  const m = /^(57)?(\d{3})(\d{3})(\d{4})$/.exec(t);
+  return m ? `${m[1] ? '+57 ' : ''}${m[2]} ${m[3]} ${m[4]}` : t;
+}
+
+function cuando(dias) {
+  if (dias === 0) return 'hoy';
+  if (dias === 1) return 'mañana';
+  return `en ${dias} días`;
+}
+
+function botonWhatsApp(c, conTexto) {
+  const nombre = c.nombre.split(' ')[0];
+  return h('a', {
+    class: conTexto ? 'wa' : 'wa wa-icono',
+    href: linkWhatsApp(c.telefono, ajustes.codigoPais, mensajeCumple(ajustes.mensaje, c.nombre)),
+    target: '_blank',
+    rel: 'noopener',
+    'aria-label': conTexto ? null : `Felicitar a ${nombre} por WhatsApp`,
+  }, iconoWhatsApp(), conTexto ? `Felicitar a ${nombre}` : null);
+}
+
+function iconoWhatsApp() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const p = document.createElementNS(ns, 'path');
+  p.setAttribute('d', 'M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3zm4.6 12.6c-.2.6-1.1 1.1-1.6 1.2-.4 0-.9.1-2.9-.7-2.4-1-4-3.5-4.1-3.7-.1-.2-1-1.3-1-2.5s.6-1.8.9-2c.2-.3.5-.3.6-.3h.5c.2 0 .4 0 .6.4l.8 2c.1.2.1.3 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.6 1.9 1.1 1 2 1.3 2.3 1.4.3.1.4.1.6-.1l.8-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.1.1.6-.1 1.2z');
+  svg.append(p);
+  return svg;
+}
+
+async function cargarClientes(forzar = false) {
+  if (!clientes || forzar) clientes = await api.listarClientes();
+  return clientes;
+}
+
+/* ---------- Vistas ---------- */
+
+function vistaEntrada() {
+  const error = h('p', { class: 'error', role: 'alert', hidden: true });
+  const input = h('input', { type: 'password', name: 'password', autocomplete: 'current-password', required: true });
+  const boton = h('button', { class: 'primario', type: 'submit' }, 'Entrar');
+  const formEntrada = h('form', {
+    onsubmit: async (e) => {
+      e.preventDefault();
+      boton.disabled = true;
+      error.hidden = true;
+      try {
+        await api.entrar(input.value);
+        location.hash = '#inicio';
+        mostrar();
+      } catch (err) {
+        error.textContent = err.message;
+        error.hidden = false;
+        input.select();
+      } finally {
+        boton.disabled = false;
+      }
+    },
+  }, h('label', {}, 'Contraseña', input), error, boton);
+  return h('section', { class: 'entrada' },
+    h('div', { class: 'frasco', 'aria-hidden': 'true' }),
+    h('h1', {}, 'Perfumería Salma'),
+    h('p', { class: 'sub' }, 'Clientes y cumpleaños'),
+    formEntrada);
+}
+
+async function vistaInicio() {
+  const lista = await cargarClientes(true);
+  const hoy = new Date();
+  const g = agrupar(lista, hoy);
+  const fechaHoy = `${hoy.getDate()} de ${MESES[hoy.getMonth()]}`;
+
+  let contenidoHoy;
+  if (g.hoy.length) {
+    contenidoHoy = h('ul', { class: 'festejados' }, g.hoy.map((c) => h('li', {},
+      h('p', { class: 'nombre-grande' }, c.nombre),
+      h('p', { class: 'detalle' }, [c.edad ? `Cumple ${c.edad} años` : 'Cumple años hoy', c.notas ? ` · ${c.notas}` : ''].join('')),
+      botonWhatsApp(c, true))));
+  } else {
+    const proximos = lista.map((c) => ({ ...c, dias: diasHastaCumple(c, hoy) })).sort((a, b) => a.dias - b.dias);
+    const p = proximos[0];
+    contenidoHoy = h('div', {},
+      h('p', { class: 'nombre-grande vacio' }, 'Hoy nadie cumple años'),
+      p ? h('p', { class: 'detalle' }, `El próximo es ${p.nombre}, ${cuando(p.dias)} (${fechaCorta(p)}).`)
+        : h('p', { class: 'detalle' }, h('a', { href: '#clientes' }, 'Agrega tu primer cliente'), ' para empezar a recibir los cumpleaños aquí.'));
+  }
+
+  const filas = (items) => h('ul', { class: 'proximos' }, items.map((c) => {
+    const fecha = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + c.dias);
+    return h('li', {},
+      h('span', { class: 'dia' }, h('small', {}, DIAS_SEMANA[fecha.getDay()]), String(fecha.getDate())),
+      h('span', { class: 'quien' }, h('strong', {}, c.nombre), h('small', {}, [cuando(c.dias), c.edad ? `cumple ${c.edad}` : null].filter(Boolean).join(' · '))),
+      botonWhatsApp(c, false));
+  }));
+
+  const seccion = (clase, titulo, items, vacio) => h('section', { class: `grupo ${clase}` },
+    h('h2', {}, titulo, h('span', { class: 'cuenta' }, String(items.length))),
+    items.length ? filas(items) : h('p', { class: 'nada' }, vacio));
+
+  return h('div', { class: 'inicio' },
+    h('section', { class: 'hoy', 'aria-labelledby': 'titulo-hoy' },
+      h('div', { class: 'etiqueta' },
+        h('h1', { id: 'titulo-hoy' }, h('span', { class: 'lazo', 'aria-hidden': 'true' }), `Hoy, ${fechaHoy}`),
+        contenidoHoy)),
+    h('div', { class: 'columnas' },
+      seccion('semana', 'Esta semana', g.semana, 'Nadie cumple en los próximos 7 días.'),
+      seccion('mes', `Resto de ${MESES[hoy.getMonth()]}`, g.mes, `Nadie más cumple en ${MESES[hoy.getMonth()]}.`)));
+}
+
+async function vistaClientes() {
+  const lista = await cargarClientes();
+  const contenedor = h('ul', { class: 'lista-clientes' });
+  const titulo = h('h1', {}, 'Clientes', h('span', { class: 'cuenta' }, String(lista.length)));
+  const buscar = h('input', { type: 'search', placeholder: 'Nombre o teléfono', autocomplete: 'off', oninput: () => pintar() });
+
+  function pintar() {
+    const q = sinAcentos(buscar.value.trim());
+    const qDigitos = buscar.value.replace(/\D/g, '');
+    const visibles = lista.filter((c) => !q || sinAcentos(c.nombre).includes(q) || (qDigitos.length >= 3 && c.telefono.includes(qDigitos)));
+    contenedor.replaceChildren(...visibles.map((c) => h('li', {},
+      h('button', { class: 'cliente', type: 'button', onclick: () => abrirDialogo(c) },
+        h('strong', {}, c.nombre),
+        h('span', {}, telefonoBonito(c.telefono)),
+        h('span', { class: 'cumple' }, fechaCorta(c))))));
+    if (!lista.length) contenedor.replaceChildren(h('li', { class: 'nada' }, 'Aún no tienes clientes. Agrega el primero con el botón «Agregar cliente».'));
+    else if (!visibles.length) contenedor.replaceChildren(h('li', { class: 'nada' }, `Ningún cliente coincide con «${buscar.value}».`));
+  }
+  pintar();
+
+  return h('div', { class: 'clientes' },
+    h('div', { class: 'cabecera' }, titulo,
+      h('button', { class: 'primario', type: 'button', onclick: () => abrirDialogo(null) }, '+ Agregar cliente')),
+    h('label', { class: 'buscar' }, h('span', { class: 'oculto' }, 'Buscar'), buscar),
+    contenedor);
+}
+
+function vistaAjustes() {
+  const codigo = h('input', { name: 'codigo', inputmode: 'numeric', value: ajustes.codigoPais, maxlength: '4' });
+  const mensaje = h('textarea', { name: 'mensaje', rows: '4' }, ajustes.mensaje);
+  const servidor = h('input', { name: 'servidor', type: 'url', value: localStorage.getItem('apiUrl') ?? '', placeholder: urlApi() || SERVIDOR_PREDETERMINADO });
+
+  const guardar = (e) => {
+    e.preventDefault();
+    localStorage.setItem('codigoPais', codigo.value.replace(/\D/g, '') || '57');
+    localStorage.setItem('mensaje', mensaje.value.trim() || MENSAJE_PREDETERMINADO);
+    if (servidor.value.trim()) localStorage.setItem('apiUrl', servidor.value.trim());
+    else localStorage.removeItem('apiUrl');
+    avisar('Ajustes guardados');
+  };
+
+  const descargar = async () => {
+    try {
+      const blob = await api.descargarCsv();
+      const a = h('a', { href: URL.createObjectURL(blob), download: `clientes-salma-${new Date().toISOString().slice(0, 10)}.csv` });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    } catch (err) {
+      avisar(err.message);
+    }
+  };
+
+  return h('div', { class: 'ajustes' },
+    h('h1', {}, 'Ajustes'),
+    h('form', { onsubmit: guardar },
+      h('label', {}, 'Código de país para WhatsApp', codigo,
+        h('small', {}, 'Colombia es 57. Se agrega a los teléfonos de 10 dígitos.')),
+      h('label', {}, 'Mensaje de cumpleaños', mensaje,
+        h('small', {}, '{nombre} se reemplaza por el nombre del cliente.')),
+      h('details', {}, h('summary', {}, 'Servidor'),
+        h('label', {}, 'Dirección del servidor', servidor,
+          h('small', {}, 'Déjalo vacío para usar la dirección de siempre.'))),
+      h('button', { class: 'primario', type: 'submit' }, 'Guardar ajustes')),
+    h('section', { class: 'bloque' },
+      h('h2', {}, 'Respaldo'),
+      h('p', {}, 'Descarga todos tus clientes en un archivo que se abre con Excel.'),
+      h('button', { class: 'secundario', type: 'button', onclick: descargar }, 'Descargar clientes (Excel)')),
+    h('section', { class: 'bloque' },
+      h('button', { class: 'secundario', type: 'button', onclick: () => { api.cerrarSesion(); clientes = null; location.hash = '#login'; mostrar(); } }, 'Cerrar sesión')));
+}
+
+/* ---------- Formulario de cliente ---------- */
+
+form.dia.append(...Array.from({ length: 31 }, (_, i) => h('option', { value: String(i + 1) }, String(i + 1))));
+form.mes.append(...MESES.map((m, i) => h('option', { value: String(i + 1) }, m)));
+let editando = null;
+const errorForm = form.querySelector('.error');
+const botonBorrar = form.querySelector('[data-accion="borrar"]');
+
+function abrirDialogo(c) {
+  editando = c;
+  form.reset();
+  errorForm.hidden = true;
+  document.getElementById('titulo-dialogo').textContent = c ? 'Editar cliente' : 'Agregar cliente';
+  botonBorrar.hidden = !c;
+  if (c) {
+    form.nombre.value = c.nombre;
+    form.telefono.value = telefonoBonito(c.telefono);
+    form.dia.value = String(c.dia);
+    form.mes.value = String(c.mes);
+    form.anio.value = c.anio ?? '';
+    form.notas.value = c.notas ?? '';
+  }
+  dialogo.showModal();
+  form.nombre.focus();
+}
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const datos = Object.fromEntries(new FormData(form));
+  const boton = form.querySelector('[type="submit"]');
+  boton.disabled = true;
+  try {
+    if (editando) await api.actualizarCliente(editando.id, datos);
+    else await api.crearCliente(datos);
+    dialogo.close();
+    avisar('Cliente guardado');
+    await cargarClientes(true);
+    mostrar();
+  } catch (err) {
+    errorForm.textContent = err.message;
+    errorForm.hidden = false;
+  } finally {
+    boton.disabled = false;
+  }
+});
+
+form.querySelector('[data-accion="cancelar"]').addEventListener('click', () => dialogo.close());
+botonBorrar.addEventListener('click', async () => {
+  if (!editando || !confirm(`¿Borrar a ${editando.nombre}? Esta acción no se puede deshacer.`)) return;
+  try {
+    await api.borrarCliente(editando.id);
+    dialogo.close();
+    avisar('Cliente borrado');
+    await cargarClientes(true);
+    mostrar();
+  } catch (err) {
+    errorForm.textContent = err.message;
+    errorForm.hidden = false;
+  }
+});
+
+/* ---------- Navegación ---------- */
+
+const VISTAS = { inicio: vistaInicio, clientes: vistaClientes, ajustes: vistaAjustes };
+
+async function mostrar() {
+  const conSesion = Boolean(api.token());
+  let vista = location.hash.slice(1);
+  if (!conSesion) vista = 'login';
+  else if (!VISTAS[vista]) vista = 'inicio';
+  barra.hidden = !conSesion;
+  document.body.dataset.vista = vista;
+  for (const a of document.querySelectorAll('.pestanas a')) {
+    if (a.dataset.vista === vista) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  }
+  try {
+    const nodo = vista === 'login' ? vistaEntrada() : await VISTAS[vista]();
+    app.replaceChildren(nodo);
+  } catch (err) {
+    if (!api.token()) return mostrar();
+    app.replaceChildren(h('div', { class: 'falla' },
+      h('h1', {}, 'No se pudieron cargar los datos'),
+      h('p', {}, err.message),
+      h('button', { class: 'primario', type: 'button', onclick: () => { clientes = null; mostrar(); } }, 'Reintentar')));
+  }
+}
+
+window.addEventListener('hashchange', mostrar);
+window.addEventListener('sesion-vencida', () => { clientes = null; avisar('Tu sesión venció. Ingresa de nuevo.'); location.hash = '#login'; });
+mostrar();
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
