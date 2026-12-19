@@ -68,6 +68,17 @@ grep -qx "ssh-ed25519 AAAAotraLlaveDelDueno dueno@mac" "$T/ssh/authorized_keys" 
 ok "--automatico se puede repetir: cambia la llave sin duplicarla"
 SECRETO="$(sed -n '/^----- copia desde aquí -----$/,/^----- hasta aquí -----$/p' "$T/salida3" | sed '1d;$d')"
 
+# En Ubuntu con ssh.socket, "sshd -T" falla (no existe /run/sshd): debe seguir con el puerto 22.
+mkdir -p "$T/ssh2" "$T/sinsshd"
+printf '#!/bin/sh\necho "Missing privilege separation directory: /run/sshd" >&2\nexit 255\n' >"$T/sinsshd/sshd"
+chmod +x "$T/sinsshd/sshd"
+PATH="$T/sinsshd:$PATH" DIR="$T/app" AUTH_KEYS="$T/ssh2/authorized_keys" HOST_KEY_PUB="$T/ssh/host.pub" \
+  bash "$RAIZ/deploy/install.sh" --automatico >"$T/salida4" 2>&1 || true
+SECRETO4="$(sed -n '/^----- copia desde aquí -----$/,/^----- hasta aquí -----$/p' "$T/salida4" | sed '1d;$d')"
+[ -n "$SECRETO4" ] || falla "--automatico se cortó cuando sshd -T falla: $(cat "$T/salida4")"
+[ "$(printf '%s' "$SECRETO4" | base64 -d | head -1 | cut -d' ' -f2)" = 22 ] || falla "sin sshd -T debe usar el puerto 22"
+ok "--automatico funciona aunque sshd -T falle (Ubuntu con ssh.socket)"
+
 # ---------- 3. desde-github.sh contra un sshd real ----------
 # En la prueba la llave dispara una sonda en lugar de la actualización real.
 printf '#!/usr/bin/env bash\necho "sonda: actualizar pedido=[${SSH_ORIGINAL_COMMAND:-}]"\n' >"$T/sonda.sh"

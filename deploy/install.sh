@@ -97,7 +97,8 @@ automatico() {
   local dominio puerto host_known tmp secreto
   # shellcheck disable=SC1090
   dominio="$(. "$env_file"; echo "${DOMINIO:-$DOMINIO_PREDETERMINADO}")"
-  puerto="${PUERTO_SSH:-$(sshd -T 2>/dev/null | awk '$1 == "port" { print $2; exit }')}"
+  # "sshd -T" falla en Ubuntu con ssh.socket; entonces se usa el puerto 22.
+  puerto="${PUERTO_SSH:-$( (sshd -T 2>/dev/null || true) | awk '$1 == "port" { print $2; exit }')}"
   puerto="${puerto:-22}"
   if [ "$puerto" = 22 ]; then host_known="$dominio"; else host_known="[$dominio]:$puerto"; fi
 
