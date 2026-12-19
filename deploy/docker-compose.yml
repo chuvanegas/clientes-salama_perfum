@@ -1,0 +1,41 @@
+# Proyecto aislado: no toca ningún otro contenedor del servidor.
+name: clientes-salama
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    image: clientes-salama:latest
+    container_name: clientes-salama-app
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      # Solo accesible desde el propio servidor (o la IP indicada en APP_BIND).
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3210}:3000"
+    volumes:
+      - datos:/data
+
+  # Solo se levanta si los puertos 80/443 están libres (perfil "caddy").
+  caddy:
+    image: caddy:2-alpine
+    container_name: clientes-salama-caddy
+    profiles: ["caddy"]
+    restart: unless-stopped
+    environment:
+      DOMINIO: ${DOMINIO:-207-180-243-127.sslip.io}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+volumes:
+  datos:
+  caddy_data:
+  caddy_config:
