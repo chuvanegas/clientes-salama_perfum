@@ -14,7 +14,9 @@ export function validarCliente(input = {}) {
   if (!nombre) return error('El nombre es obligatorio');
   if (nombre.length > 100) return error('El nombre es demasiado largo');
 
-  const telefono = String(input.telefono ?? '').replace(/\D/g, '');
+  let telefono = String(input.telefono ?? '').replace(/\D/g, '');
+  // Colombia: "+57 300 123 4567" y "300 123 4567" son el mismo número.
+  if (telefono.length === 12 && telefono.startsWith('57')) telefono = telefono.slice(2);
   if (telefono.length < 7 || telefono.length > 15) return error('El teléfono debe tener entre 7 y 15 dígitos');
 
   const mes = entero(input.mes);

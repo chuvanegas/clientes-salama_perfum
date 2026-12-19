@@ -81,6 +81,11 @@ try {
     await page.screenshot({ path: path.join(capturas, `${nombre}-3-ajustes.png`) });
     await page.getByRole('button', { name: 'Cerrar sesión' }).click();
     await page.getByLabel('Contraseña').waitFor();
+    // sesión vencida o alterada: vuelve a pedir la contraseña
+    await page.evaluate(() => localStorage.setItem('token', 'token-malo'));
+    await page.goto(`http://localhost:${PORT}/#clientes`);
+    await page.getByLabel('Contraseña').waitFor();
+    await page.getByText('Tu sesión venció. Ingresa de nuevo.').waitFor();
     assert.deepEqual(errores, []);
     await page.close();
   }

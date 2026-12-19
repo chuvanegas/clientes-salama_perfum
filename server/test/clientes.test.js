@@ -8,7 +8,7 @@ const base = { nombre: 'Ana Pérez', telefono: '3001234567', dia: 15, mes: 3 };
 test('cliente valido pasa y normaliza campos', () => {
   const r = validarCliente({ ...base, nombre: '  Ana Pérez  ', telefono: '+57 300 123-4567', anio: '1990', notas: 'Le gusta Chanel' });
   assert.equal(r.ok, true);
-  assert.deepEqual(r.valor, { nombre: 'Ana Pérez', telefono: '573001234567', dia: 15, mes: 3, anio: 1990, notas: 'Le gusta Chanel' });
+  assert.deepEqual(r.valor, { nombre: 'Ana Pérez', telefono: '3001234567', dia: 15, mes: 3, anio: 1990, notas: 'Le gusta Chanel' });
 });
 
 test('anio y notas son opcionales', () => {
@@ -75,4 +75,14 @@ test('actualizar a un telefono de otro cliente es duplicado', () => {
   r.crear(validarCliente(base).valor);
   const b = r.crear(validarCliente({ ...base, telefono: '3110000000' }).valor);
   assert.throws(() => r.actualizar(b.id, validarCliente(base).valor), (e) => e.code === 'DUPLICADO');
+});
+
+test('el mismo celular con y sin +57 es duplicado', () => {
+  const r = repo(abrirDb(':memory:'));
+  r.crear(validarCliente({ ...base, telefono: '+57 300 123 4567' }).valor);
+  assert.throws(() => r.crear(validarCliente({ ...base, nombre: 'Otra', telefono: '300 123 4567' }).valor), (e) => e.code === 'DUPLICADO');
+});
+
+test('numeros de otros paises se guardan completos', () => {
+  assert.equal(validarCliente({ ...base, telefono: '+1 305 555 1234' }).valor.telefono, '13055551234');
 });
