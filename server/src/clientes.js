@@ -46,13 +46,14 @@ function errorDuplicado(e) {
 }
 
 const fila = (r) => (r ? { ...r } : null);
+const SELECCION = 'SELECT c.*, u.nombre AS registrado_por FROM clientes c LEFT JOIN usuarios u ON u.id = c.creado_por';
 
 export function repo(db) {
   const q = {
-    listar: db.prepare('SELECT * FROM clientes'),
-    obtener: db.prepare('SELECT * FROM clientes WHERE id = ?'),
-    crear: db.prepare(`INSERT INTO clientes (nombre, telefono, dia, mes, anio, notas, creado, actualizado)
-      VALUES (:nombre, :telefono, :dia, :mes, :anio, :notas, :ahora, :ahora)`),
+    listar: db.prepare(SELECCION),
+    obtener: db.prepare(`${SELECCION} WHERE c.id = ?`),
+    crear: db.prepare(`INSERT INTO clientes (nombre, telefono, dia, mes, anio, notas, creado, actualizado, creado_por)
+      VALUES (:nombre, :telefono, :dia, :mes, :anio, :notas, :ahora, :ahora, :creadoPor)`),
     actualizar: db.prepare(`UPDATE clientes SET nombre = :nombre, telefono = :telefono, dia = :dia, mes = :mes,
       anio = :anio, notas = :notas, actualizado = :ahora WHERE id = :id`),
     borrar: db.prepare('DELETE FROM clientes WHERE id = ?'),
@@ -61,9 +62,9 @@ export function repo(db) {
   const r = {
     listar: () => q.listar.all().map(fila).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' })),
     obtener: (id) => fila(q.obtener.get(Number(id))),
-    crear(valor) {
+    crear(valor, creadoPor = null) {
       try {
-        const res = q.crear.run({ ...valor, ahora: ahora() });
+        const res = q.crear.run({ ...valor, ahora: ahora(), creadoPor });
         return r.obtener(Number(res.lastInsertRowid));
       } catch (e) {
         throw errorDuplicado(e);
