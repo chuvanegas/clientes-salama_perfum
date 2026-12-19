@@ -60,6 +60,33 @@ El instalador:
 bash /opt/clientes-salama/deploy/install.sh
 ```
 
+### Actualización automática (recomendada)
+
+Con esto, cada cambio que llega a `main` en GitHub se prueba y, si las pruebas
+pasan, el servidor se actualiza solo (en unos 2 minutos). Se activa una vez:
+
+1. En el servidor, como root:
+
+   ```bash
+   bash /opt/clientes-salama/deploy/install.sh --automatico
+   ```
+
+   Crea una llave de acceso que **solo** puede actualizar esta app (no puede
+   abrir una terminal ni tocar tus otras apps) y te muestra una línea larga
+   entre `----- copia desde aquí -----` y `----- hasta aquí -----`.
+2. En GitHub: **Settings → Secrets and variables → Actions → New repository
+   secret**. Nombre: `DESPLIEGUE_SERVIDOR`. Valor: la línea larga. **Add
+   secret**. No la pegues en ningún otro lado: es la llave de tu servidor.
+
+Para ver cómo va: pestaña **Actions** del repositorio. Si volviste a correr
+`--automatico`, la llave anterior deja de servir: guarda la nueva en el mismo
+secreto. Para desactivarlo, borra el secreto en GitHub y la línea que termina
+en `clientes-salama-github` en `/root/.ssh/authorized_keys`.
+
+La página en Vercel no se publica sola con esto. Cuando un cambio pida datos
+nuevos al servidor, publica primero la página y después deja que el servidor
+se actualice.
+
 ## 2. Publicar la página en Vercel
 
 1. En Vercel: **Add New → Project**, importa `chuvanegas/clientes-salama_perfum`.

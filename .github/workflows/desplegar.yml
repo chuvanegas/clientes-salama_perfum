@@ -1,0 +1,42 @@
+# Cada cambio en main: corre las pruebas y, si pasan, actualiza el servidor.
+# Para activarlo, crea el secreto DESPLIEGUE_SERVIDOR (ver README, "Actualización automática").
+name: Probar y actualizar el servidor
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: actualizar-servidor
+  cancel-in-progress: false
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Instalar
+        working-directory: server
+        run: npm ci
+      - name: Pruebas
+        working-directory: server
+        run: npm test
+
+  servidor:
+    needs: pruebas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Actualizar el servidor
+        env:
+          DESPLIEGUE: ${{ secrets.DESPLIEGUE_SERVIDOR }}
+        run: bash deploy/desde-github.sh
