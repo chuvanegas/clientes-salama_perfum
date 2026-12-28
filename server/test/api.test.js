@@ -176,7 +176,13 @@ test('errores 400 y 409 de clientes', async () => {
   await request(app).post('/api/clientes').set(auth).send(cliente);
   const dup = await request(app).post('/api/clientes').set(auth).send({ ...cliente, telefono: '300-123-4567' });
   assert.equal(dup.status, 409);
-  assert.equal(dup.body.error, 'Ya existe un cliente con ese teléfono');
+  assert.equal(dup.body.error, 'Ya existe un cliente con ese nombre y teléfono');
+  for (const nombre of ['Hermana', 'Mamá']) {
+    assert.equal((await request(app).post('/api/clientes').set(auth).send({ ...cliente, nombre })).status, 201);
+  }
+  const cuarto = await request(app).post('/api/clientes').set(auth).send({ ...cliente, nombre: 'Prima' });
+  assert.equal(cuarto.status, 409);
+  assert.equal(cuarto.body.error, 'Ese teléfono ya tiene 3 clientes registrados');
 });
 
 test('export csv', async () => {

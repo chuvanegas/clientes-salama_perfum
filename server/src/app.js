@@ -70,7 +70,7 @@ export function crearApp({ db, secret, origenes = [], webDir, trustProxy = 1 }) 
     try {
       return fn();
     } catch (e) {
-      if (e.code === 'DUPLICADO') return res.status(409).json({ error: e.message });
+      if (e.code === 'DUPLICADO' || e.code === 'LIMITE') return res.status(409).json({ error: e.message });
       throw e;
     }
   };

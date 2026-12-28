@@ -43,14 +43,16 @@ function leerAutoriza(v) {
   return null;
 }
 
-function errorDuplicado(e) {
-  if (String(e?.message).includes('UNIQUE')) {
-    const err = new Error('Ya existe un cliente con ese teléfono');
-    err.code = 'DUPLICADO';
-    return err;
-  }
-  return e;
+// Una familia puede compartir celular: hasta 3 clientes por teléfono, cada uno con su nombre.
+export const MAX_POR_TELEFONO = 3;
+
+function errorCodigo(code, mensaje) {
+  const err = new Error(mensaje);
+  err.code = code;
+  return err;
 }
+/** "  ana   PÉREZ " y "Ana Pérez" son el mismo nombre. */
+const mismoNombre = (n) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
 const fila = (r) => (r ? { ...r } : null);
 const SELECCION = `SELECT c.*, u.nombre AS registrado_por, ua.nombre AS autoriza_por_nombre FROM clientes c
@@ -68,42 +70,47 @@ export function repo(db) {
     actualizar: db.prepare(`UPDATE clientes SET nombre = :nombre, telefono = :telefono, dia = :dia, mes = :mes,
       anio = :anio, notas = :notas, actualizado = :ahora WHERE id = :id`),
     borrar: db.prepare('DELETE FROM clientes WHERE id = ?'),
+    mismoTelefono: db.prepare('SELECT id, nombre FROM clientes WHERE telefono = ? AND id != ?'),
+  };
+  /** Revisa el teléfono antes de guardar (sin contar al propio cliente si se está editando). */
+  const revisarTelefono = (valor, id = 0) => {
+    const otros = q.mismoTelefono.all(valor.telefono, Number(id));
+    if (otros.some((o) => mismoNombre(o.nombre) === mismoNombre(valor.nombre))) {
+      throw errorCodigo('DUPLICADO', 'Ya existe un cliente con ese nombre y teléfono');
+    }
+    if (otros.length >= MAX_POR_TELEFONO) {
+      throw errorCodigo('LIMITE', `Ese teléfono ya tiene ${MAX_POR_TELEFONO} clientes registrados`);
+    }
   };
   const ahora = () => new Date().toISOString();
   const r = {
     listar: () => q.listar.all().map(fila).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' })),
     obtener: (id) => fila(q.obtener.get(Number(id))),
     crear(valor, creadoPor = null) {
-      try {
-        const autoriza = aEntero(valor.autoriza);
-        const momento = ahora();
-        const res = q.crear.run({
-          nombre: valor.nombre, telefono: valor.telefono, dia: valor.dia, mes: valor.mes, anio: valor.anio, notas: valor.notas,
-          ahora: momento, creadoPor, autoriza,
-          autorizaFecha: autoriza === null ? null : momento,
-          autorizaPor: autoriza === null ? null : creadoPor,
-        });
-        return r.obtener(Number(res.lastInsertRowid));
-      } catch (e) {
-        throw errorDuplicado(e);
-      }
+      revisarTelefono(valor);
+      const autoriza = aEntero(valor.autoriza);
+      const momento = ahora();
+      const res = q.crear.run({
+        nombre: valor.nombre, telefono: valor.telefono, dia: valor.dia, mes: valor.mes, anio: valor.anio, notas: valor.notas,
+        ahora: momento, creadoPor, autoriza,
+        autorizaFecha: autoriza === null ? null : momento,
+        autorizaPor: autoriza === null ? null : creadoPor,
+      });
+      return r.obtener(Number(res.lastInsertRowid));
     },
     actualizar(id, valor, usuarioId = null) {
-      try {
-        const actual = r.obtener(id);
-        if (!actual) return null;
-        const momento = ahora();
-        q.actualizar.run({
-          nombre: valor.nombre, telefono: valor.telefono, dia: valor.dia, mes: valor.mes, anio: valor.anio, notas: valor.notas,
-          id: Number(id), ahora: momento,
-        });
-        // Fecha y usuario de la autorización solo cambian si cambia la respuesta.
-        const autoriza = aEntero(valor.autoriza);
-        if (autoriza !== null && autoriza !== actual.autoriza) q.autorizacion.run(autoriza, momento, usuarioId, Number(id));
-        return r.obtener(id);
-      } catch (e) {
-        throw errorDuplicado(e);
-      }
+      const actual = r.obtener(id);
+      if (!actual) return null;
+      revisarTelefono(valor, id);
+      const momento = ahora();
+      q.actualizar.run({
+        nombre: valor.nombre, telefono: valor.telefono, dia: valor.dia, mes: valor.mes, anio: valor.anio, notas: valor.notas,
+        id: Number(id), ahora: momento,
+      });
+      // Fecha y usuario de la autorización solo cambian si cambia la respuesta.
+      const autoriza = aEntero(valor.autoriza);
+      if (autoriza !== null && autoriza !== actual.autoriza) q.autorizacion.run(autoriza, momento, usuarioId, Number(id));
+      return r.obtener(id);
     },
     borrar: (id) => q.borrar.run(Number(id)).changes > 0,
   };

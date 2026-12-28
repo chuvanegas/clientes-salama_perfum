@@ -96,13 +96,14 @@ try {
     await page.getByText('Cliente guardado').waitFor();
   }
   await page.getByRole('button', { name: 'Agregar cliente' }).click();
-  await dc.getByLabel('Nombre').fill('Copia');
+  // Mismo nombre y mismo número (escrito distinto): sigue siendo repetido
+  await dc.getByLabel('Nombre').fill('ana perez');
   await dc.getByLabel('Teléfono').fill('300 123 4567');
   await dc.getByRole('button', { name: 'Guardar cliente' }).click();
   await dc.getByText('Indica si el cliente autoriza el tratamiento de datos').waitFor();
   await dc.getByRole('radio', { name: 'Sí', exact: true }).check();
   await dc.getByRole('button', { name: 'Guardar cliente' }).click();
-  await dc.getByText('Ya existe un cliente con ese teléfono').waitFor();
+  await dc.getByText('Ya existe un cliente con ese nombre y teléfono').waitFor();
   await dc.getByRole('button', { name: 'Cancelar' }).click();
   await page.locator('.cliente', { hasText: 'Ana Pérez' }).click();
   assert.equal(await dc.getByRole('button', { name: 'Borrar' }).isVisible(), false);

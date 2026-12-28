@@ -50,7 +50,38 @@ test('29 de febrero con año no bisiesto no es valido', () => {
 test('normaliza telefono y detecta duplicado con formato distinto', () => {
   const r = repo(abrirDb(':memory:'));
   r.crear(validarCliente({ ...base, telefono: '300 123-4567' }).valor);
-  assert.throws(() => r.crear(validarCliente({ ...base, nombre: 'Otra', telefono: '3001234567' }).valor), (e) => e.code === 'DUPLICADO');
+  assert.throws(() => r.crear(validarCliente({ ...base, telefono: '3001234567' }).valor),
+    (e) => e.code === 'DUPLICADO' && e.message === 'Ya existe un cliente con ese nombre y teléfono');
+});
+
+test('hasta 3 clientes con nombres distintos comparten el mismo telefono', () => {
+  const r = repo(abrirDb(':memory:'));
+  for (const nombre of ['Ana Pérez', 'Beatriz Pérez', 'Carla Pérez']) r.crear(validarCliente({ ...base, nombre }).valor);
+  assert.equal(r.listar().filter((c) => c.telefono === '3001234567').length, 3);
+  assert.throws(() => r.crear(validarCliente({ ...base, nombre: 'Diana Pérez' }).valor),
+    (e) => e.code === 'LIMITE' && e.message === 'Ese teléfono ya tiene 3 clientes registrados');
+});
+
+test('mismo nombre con otras mayusculas, tildes o espacios sigue siendo duplicado', () => {
+  const r = repo(abrirDb(':memory:'));
+  r.crear(validarCliente(base).valor);
+  assert.throws(() => r.crear(validarCliente({ ...base, nombre: '  ana   PEREZ ' }).valor), (e) => e.code === 'DUPLICADO');
+});
+
+test('editar un cliente sin cambiar su telefono no lo cuenta dos veces', () => {
+  const r = repo(abrirDb(':memory:'));
+  const [a] = ['Ana Pérez', 'Beatriz Pérez', 'Carla Pérez'].map((nombre) => r.crear(validarCliente({ ...base, nombre }).valor));
+  const act = r.actualizar(a.id, validarCliente({ ...base, nombre: 'Ana María Pérez', notas: 'nueva' }).valor);
+  assert.equal(act.nombre, 'Ana María Pérez');
+  assert.throws(() => r.actualizar(a.id, validarCliente({ ...base, nombre: 'Beatriz Pérez' }).valor), (e) => e.code === 'DUPLICADO');
+});
+
+test('cambiar a un telefono que ya tiene 3 clientes no se permite', () => {
+  const r = repo(abrirDb(':memory:'));
+  for (const nombre of ['Ana Pérez', 'Beatriz Pérez', 'Carla Pérez']) r.crear(validarCliente({ ...base, nombre }).valor);
+  const d = r.crear(validarCliente({ ...base, nombre: 'Diana Pérez', telefono: '3110000000' }).valor);
+  assert.throws(() => r.actualizar(d.id, validarCliente({ ...base, nombre: 'Diana Pérez' }).valor), (e) => e.code === 'LIMITE');
+  assert.equal(r.obtener(d.id).telefono, '3110000000');
 });
 
 test('crud del repositorio', () => {
@@ -81,7 +112,7 @@ test('actualizar a un telefono de otro cliente es duplicado', () => {
 test('el mismo celular con y sin +57 es duplicado', () => {
   const r = repo(abrirDb(':memory:'));
   r.crear(validarCliente({ ...base, telefono: '+57 300 123 4567' }).valor);
-  assert.throws(() => r.crear(validarCliente({ ...base, nombre: 'Otra', telefono: '300 123 4567' }).valor), (e) => e.code === 'DUPLICADO');
+  assert.throws(() => r.crear(validarCliente({ ...base, telefono: '300 123 4567' }).valor), (e) => e.code === 'DUPLICADO');
 });
 
 test('numeros de otros paises se guardan completos', () => {
